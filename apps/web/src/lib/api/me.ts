@@ -1,4 +1,59 @@
-import type { ProfileFull, ProfilePost } from '@heard/types';
+import type { ProfileCore, ProfileFull, ProfilePost } from '@heard/types';
+
+type OnboardingProfile = Omit<ProfileCore, 'pfpUrl'> & {
+    pfpUrl: string | null;
+    bio: string | null;
+};
+
+type ProfileInput = Pick<ProfileCore, 'handle' | 'displayName'>;
+
+export class CreateProfileError extends Error {
+    readonly code?: string;
+
+    constructor(message: string, code?: string) {
+        super(message);
+        this.name = 'CreateProfileError';
+        this.code = code;
+    }
+}
+
+export async function getOnboardingProfile(
+    token: string,
+    signal: AbortSignal,
+): Promise<{ profile: OnboardingProfile | null }> {
+    const response = await fetch(`${import.meta.env.VITE_API_URL}/me/profile`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+    });
+
+    if (!response.ok) {
+        throw new Error('Could not load your profile.');
+    }
+    return response.json();
+}
+
+export async function createProfile(
+    token: string,
+    input: ProfileInput,
+): Promise<{ profile: OnboardingProfile }> {
+    const response = await fetch(`${import.meta.env.VITE_API_URL}/me/profile`, {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(input),
+    });
+
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new CreateProfileError(
+            body?.error ?? 'Could not create your profile. Please try again.',
+            body?.code,
+        );
+    }
+    return response.json();
+}
 
 type MeResponse = { 
     profile: ProfileFull; 

@@ -57,6 +57,13 @@
 	margin: auto 0;
 }
 
+.authLoading {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+}
+
 .brand {
 	display: flex;
 	align-items: center;
@@ -115,6 +122,11 @@
 	color: #d5dbd8;
 	font-size: 0.8125rem;
 	font-weight: 500;
+}
+
+.fieldHint {
+	color: #9ba4a1;
+	font-size: 0.8125rem;
 }
 
 .inputShell {

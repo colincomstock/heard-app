@@ -1,26 +1,17 @@
 import { createBrowserRouter } from 'react-router-dom';
-import  App from './AppShell';
+import App from './AppShell';
 import QueueFeed from '../pages/queue/QueueFeed';
 import Profile from '../pages/profile/Profile';
 import SignIn from '../pages/auth/SignIn';
 import SignUp from '../pages/auth/SignUp';
-import PrivateRoute from './PrivateRoute';
+import PrivateRoute, { profileSetupPath } from './PrivateRoute';
+import ProfileSetup from '../pages/auth/ProfileSetup';
 import Saved from '../pages/saved/Saved';
 
 export const router = createBrowserRouter([
     {
-        path: '/',
         element: <App />,
         children: [
-            {
-                index: true,
-                element: (
-                    <PrivateRoute>
-                        <QueueFeed />
-                    </PrivateRoute>
-                ),
-                handle: { title: 'queue' },
-            },
             {
                 path: '/signin',
                 element: <SignIn />,
@@ -31,32 +22,20 @@ export const router = createBrowserRouter([
                 element: <SignUp />,
                 handle: { title: 'heard' },
             },
+        ],
+    },
+    {
+        element: <PrivateRoute />,
+        children: [
+            { path: profileSetupPath, element: <ProfileSetup /> },
             {
-                path: '/discover',
-                element: (
-                    <PrivateRoute>
-                        <div>Discover Page</div>
-                    </PrivateRoute>
-                ),
-                handle: { title: 'discover' },
-            },
-            {
-                path: '/saved',
-                element: (
-                    <PrivateRoute>
-                        <Saved />
-                    </PrivateRoute>
-                ),
-                handle: { title: 'saved' },
-            },
-            {
-                path: '/profile',
-                element: (
-                    <PrivateRoute>
-                        <Profile />
-                    </PrivateRoute>
-                ),
-                handle: { title: 'profile' },
+                element: <App />,
+                children: [
+                    { index: true, element: <QueueFeed />, handle: { title: 'queue' } },
+                    { path: '/discover', element: <div>Discover Page</div>, handle: { title: 'discover' } },
+                    { path: '/saved', element: <Saved />, handle: { title: 'saved' } },
+                    { path: '/profile', element: <Profile />, handle: { title: 'profile' } },
+                ],
             },
         ],
     },
