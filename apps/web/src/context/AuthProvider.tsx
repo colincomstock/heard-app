@@ -16,6 +16,7 @@ export const AuthContextProvider = ({ children }: AuthProviderProps) => {
         const { data, error } = await supabase.auth.signUp({
             email: email,
             password: password,
+            options: { emailRedirectTo: new URL('/', window.location.origin).href },
         });
 
         if (error) {

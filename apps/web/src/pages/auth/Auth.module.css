@@ -317,7 +317,24 @@
 	text-underline-offset: 4px;
 }
 
+.backButton {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.375rem;
+	align-self: center;
+	min-height: 44px;
+	color: #d0ebdd;
+	cursor: pointer;
+}
+
+.backButton:disabled {
+	opacity: 0.65;
+	cursor: wait;
+}
+
 .visibilityButton:focus-visible,
+.backButton:focus-visible,
 .submitButton:focus-visible,
 .authFooter a:focus-visible {
 	outline: 2px solid #b8e4cd;
