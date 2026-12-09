@@ -23,6 +23,24 @@ MeRoute.get('/profile', async (c) => {
     }
 });
 
+MeRoute.patch('/profile', async (c) => {
+    const input: unknown = await c.req.json().catch(() => null);
+    if (!input || typeof input !== 'object' || !('bio' in input) || typeof input.bio !== 'string' || input.bio.includes('\0')) {
+        return c.json({ error: 'Enter a valid bio.' }, 400);
+    }
+
+    const { supabase, userId } = c.var;
+    const { data, error } = await supabase
+        .from('profile')
+        .update({ bio: input.bio.trim() || null })
+        .eq('id', userId)
+        .select('id, handle, displayName:display_name, pfpUrl:pfp_url, bio')
+        .maybeSingle();
+    if (error) return c.json({ error: 'Could not save your bio.' }, 500);
+    if (!data) return c.json({ error: 'Profile not found.' }, 404);
+    return c.json({ profile: data });
+});
+
 MeRoute.post('/profile', async (c) => {
     const input: unknown = await c.req.json().catch(() => null);
     if (!input || typeof input !== 'object' || !('handle' in input) || !('displayName' in input)) {

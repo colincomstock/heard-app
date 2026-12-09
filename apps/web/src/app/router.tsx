@@ -4,8 +4,9 @@ import QueueFeed from '../pages/queue/QueueFeed';
 import Profile from '../pages/profile/Profile';
 import SignIn from '../pages/auth/SignIn';
 import SignUp from '../pages/auth/SignUp';
-import PrivateRoute, { profileSetupPath } from './PrivateRoute';
+import PrivateRoute, { profileDetailsPath, profileSetupPath } from './PrivateRoute';
 import ProfileSetup from '../pages/auth/ProfileSetup';
+import ProfileDetails from '../pages/auth/ProfileDetails';
 import Saved from '../pages/saved/Saved';
 
 export const router = createBrowserRouter([
@@ -28,6 +29,7 @@ export const router = createBrowserRouter([
         element: <PrivateRoute />,
         children: [
             { path: profileSetupPath, element: <ProfileSetup /> },
+            { path: profileDetailsPath, element: <ProfileDetails /> },
             {
                 element: <App />,
                 children: [

@@ -10,6 +10,7 @@ import { router as appRouter } from './router'
 vi.mock('./AppShell', () => ({ default: () => <Outlet /> }))
 vi.mock('../pages/queue/QueueFeed', () => ({ default: () => <h1>Queue</h1> }))
 vi.mock('../pages/auth/AuthBackground', () => ({ default: () => null }))
+vi.mock('../pages/auth/AvatarPicker', () => ({ default: () => null }))
 
 const apiOrigin = 'https://heard-api.example.invalid'
 const profileUrl = `${apiOrigin}/me/profile`
@@ -143,7 +144,7 @@ test('shows a taken handle as a field error and keeps the entered values', async
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
-test('opens Queue after saving and skips setup with a fresh query cache', async () => {
+test('offers optional details after creating a profile and skips setup on return', async () => {
   const fetchMock = mockRequests(
     Response.json({ profile: null }),
     Response.json({ profile }, { status: 201 }),
@@ -155,6 +156,8 @@ test('opens Queue after saving and skips setup with a fresh query cache', async 
   await user.type(screen.getByRole('textbox', { name: 'Display name' }), profile.displayName)
   await user.click(screen.getByRole('button', { name: 'Create profile' }))
 
+  expect(await screen.findByRole('heading', { name: 'Add to your profile' })).toBeInTheDocument()
+  await user.click(screen.getByRole('link', { name: 'Skip' }))
   expect(await screen.findByRole('heading', { name: 'Queue' })).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/')
   expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -170,4 +173,27 @@ test('opens Queue after saving and skips setup with a fresh query cache', async 
   expect(await screen.findByRole('heading', { name: 'Queue' })).toBeInTheDocument()
   expect(screen.queryByRole('textbox', { name: 'Handle' })).not.toBeInTheDocument()
   expect(fetchMock).toHaveBeenCalledTimes(3)
+})
+
+test('saves the optional bio before opening Queue', async () => {
+  const bio = 'Always looking for new music.'
+  const fetchMock = mockRequests(
+    Response.json({ profile: null }),
+    Response.json({ profile }, { status: 201 }),
+    Response.json({ profile: { ...profile, bio } }),
+  )
+  const { user } = renderOnboarding()
+
+  await user.type(await screen.findByRole('textbox', { name: 'Handle' }), profile.handle)
+  await user.type(screen.getByRole('textbox', { name: 'Display name' }), profile.displayName)
+  await user.click(screen.getByRole('button', { name: 'Create profile' }))
+  await user.type(await screen.findByRole('textbox', { name: 'Bio' }), bio)
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+  expect(await screen.findByRole('heading', { name: 'Queue' })).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenNthCalledWith(3, profileUrl, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bio }),
+  })
 })

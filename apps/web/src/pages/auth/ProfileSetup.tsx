@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { profileDetailsPath } from '@/app/PrivateRoute';
 import { ArrowRight, AtSign, CircleAlert, LoaderCircle, UserRound } from 'lucide-react';
 import { useAuth } from '@/context/useAuth';
 import { onboardingProfileQueryKey } from '@/hooks/useOnboardingProfile';
@@ -11,6 +13,7 @@ import styles from './Auth.module.css';
 export default function ProfileSetup() {
     const { accessToken, userId } = useAuth();
     const queryClient = useQueryClient();
+    const navigate = useNavigate();
     const [handle, setHandle] = useState('');
     const [displayName, setDisplayName] = useState('');
     const [isSaving, setIsSaving] = useState(false);
@@ -30,6 +33,7 @@ export default function ProfileSetup() {
             const result = await createProfile(accessToken, { handle, displayName });
             await queryClient.cancelQueries({ queryKey });
             queryClient.setQueryData(queryKey, result);
+            navigate(profileDetailsPath, { replace: true, flushSync: true, state: { newProfileUserId: userId } });
         } catch (error) {
             if (error instanceof CreateProfileError) {
                 if (error.code === 'HANDLE_TAKEN') {

@@ -55,6 +55,19 @@ export async function createProfile(
     return response.json();
 }
 
+export async function saveProfileBio(token: string, bio: string): Promise<{ profile: OnboardingProfile }> {
+    const response = await fetch(`${import.meta.env.VITE_API_URL}/me/profile`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bio }),
+    });
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error ?? 'Could not save your bio. Please try again.');
+    }
+    return response.json();
+}
+
 type MeResponse = { 
     profile: ProfileFull; 
     posts: ProfilePost[];
