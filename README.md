@@ -308,6 +308,23 @@ In Supabase **Authentication → URL Configuration**, set the Site URL to the pr
 
 Set `VITE_GOOGLE_SIGN_IN_ENABLED=true` and `VITE_APPLE_SIGN_IN_ENABLED=true` independently when building the web app. Each button is hidden by default. Enable a provider in a test environment first and complete a real sign-in before enabling it in production. Store the provider secrets in Supabase Auth.
 
+### Password reset
+
+In Supabase **Authentication → URL Configuration**, add Heard's exact `/reset-password` URL for each environment, such as `http://localhost:5173/reset-password`. For phone testing on a development project, set the Site URL to the desktop's LAN web origin, such as `http://192.168.1.10:5173`. Configure the web host to serve the React app on direct requests to `/reset-password` and `/forgot-password`.
+
+In **Authentication → Email Templates → Reset Password**, use this template so the link opens Heard and can be used after the user submits the new password:
+
+```html
+<h2>Reset your Heard password</h2>
+<p>Use this link to choose a new password for your Heard account.</p>
+<p><a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}">Reset password</a></p>
+<p>If you didn’t request a password reset, you can ignore this email.</p>
+```
+
+After saving the template, request a fresh email. The new link opens Heard directly and has a `token_hash` fragment. A link that starts with the Supabase `/auth/v1/verify` endpoint uses the default template and needs to be replaced by a fresh request after setup.
+
+For development, request a reset for an existing email/password account whose address is also on the Supabase project team if you're using the built-in email service. Configure custom SMTP and disable email link tracking before public rollout. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates) · [Supabase SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp)
+
 ### Profile photo uploads
 
 Set `CORS_ALLOWED_ORIGINS` on the deployed API to a comma-separated list of web app origins, including the port when applicable. Set `AVATAR_PUBLIC_BASE_URL` to the deployed Worker's HTTPS origin. To try uploads with test accounts, set `AVATAR_UPLOAD_MODE=allowlist` and set `AVATAR_UPLOAD_USER_IDS` to their comma-separated Supabase user IDs. The `authenticated` mode allows any signed-in user to upload. Leaving the mode unset disables uploads.

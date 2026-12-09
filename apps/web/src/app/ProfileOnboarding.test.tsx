@@ -7,6 +7,7 @@ import { AppChromeProvider } from '@/context/AppChromeProvider'
 import { AuthContext, type AuthContextType } from '@/context/AuthContext'
 import { router as appRouter } from './router'
 
+vi.mock('@/lib/supabaseClient', () => ({ supabase: {}, createPasswordRecoveryClient: vi.fn() }))
 vi.mock('./AppShell', () => ({ default: () => <Outlet /> }))
 vi.mock('../pages/queue/QueueFeed', () => ({ default: () => <h1>Queue</h1> }))
 vi.mock('../pages/auth/AuthBackground', () => ({ default: () => null }))

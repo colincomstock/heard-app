@@ -9,10 +9,13 @@ import ProfileSetup from '../pages/auth/ProfileSetup';
 import ProfileDetails from '../pages/auth/ProfileDetails';
 import Saved from '../pages/saved/Saved';
 import OAuthCallback from '../pages/auth/OAuthCallback';
+import { ForgotPassword, PasswordRecoveryRedirect, ResetPassword } from '../pages/auth/PasswordRecovery';
 import { oauthCallbackPath } from '../context/AuthContext';
 
 export const router = createBrowserRouter([
     { path: oauthCallbackPath, element: <OAuthCallback /> },
+    { path: '/forgot-password', element: <ForgotPassword /> },
+    { path: '/reset-password', element: <ResetPassword /> },
     {
         element: <App />,
         children: [
@@ -29,7 +32,7 @@ export const router = createBrowserRouter([
         ],
     },
     {
-        element: <PrivateRoute />,
+        element: <PasswordRecoveryRedirect><PrivateRoute /></PasswordRecoveryRedirect>,
         children: [
             { path: profileSetupPath, element: <ProfileSetup /> },
             { path: profileDetailsPath, element: <ProfileDetails /> },

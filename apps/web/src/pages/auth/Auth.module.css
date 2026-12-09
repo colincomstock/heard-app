@@ -512,19 +512,28 @@
 	text-align: center;
 }
 
-.authFooter {
+.authFooter,
+.authFooterRow {
 	display: flex;
-	flex-shrink: 0;
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: center;
 	gap: 0.5rem;
+}
+
+.authFooter {
+	flex-shrink: 0;
 	width: 100%;
 	max-width: 380px;
 
 	color: #9ba4a1;
 	font-size: 0.8125rem;
 	line-height: 1.6;
+}
+
+.signInFooter {
+	flex-direction: column;
+	gap: 0;
 }
 
 .authFooter a {

@@ -68,7 +68,9 @@ export default function SignIn() {
                 </div>
                 <header className={styles.intro}>
                     <h1>Welcome back.</h1>
-                    <p>We mised you.</p>
+                    {state?.passwordUpdated === true
+                        ? <p role="status">Password updated. Sign in with your new password.</p>
+                        : <p>We mised you.</p>}
                 </header>
                 <form className={styles.form} onSubmit={handleSignIn} aria-busy={loading}>
                     <div className={styles.field}>
@@ -127,9 +129,14 @@ export default function SignIn() {
                     returnFailed={state?.providerSignInFailed === true}
                 />
             </div>
-            <div className={styles.authFooter}>
-                <span>Don't have an account?</span>
-                <Link to='/signup'>Sign up</Link>
+            <div className={`${styles.authFooter} ${styles.signInFooter}`}>
+                <div className={styles.authFooterRow}>
+                    <span>Don't have an account?</span>
+                    <Link to='/signup'>Sign up</Link>
+                </div>
+                <Link to="/forgot-password" state={{ email: email.trim() }}>
+                    Forgot password?
+                </Link>
             </div>
         </main>
     )
