@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
-import { AuthContext } from "./AuthContext";
-import type { AuthResult } from "./AuthContext";
+import { AuthContext, oauthCallbackPath, type AuthResult, type SignInProvider } from "./AuthContext";
 import { supabase } from "../lib/supabaseClient";
 import type { Session, AuthResponse } from "@supabase/supabase-js";
 
@@ -58,6 +57,22 @@ export const AuthContextProvider = ({ children }: AuthProviderProps) => {
         }
     };
 
+    const signInWithProvider = async (provider: SignInProvider): Promise<AuthResult> => {
+        try {
+            const { error } = await supabase.auth.signInWithOAuth({
+                provider,
+                options: {
+                    redirectTo: new URL(oauthCallbackPath, window.location.origin).href,
+                    queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
+                },
+            });
+
+            return error ? { success: false, error } : { success: true };
+        } catch (error) {
+            return { success: false, error: error instanceof Error ? error : undefined };
+        }
+    };
+
     // Sign Out
     const signOutUser = async (): Promise<AuthResult> => {
         const { error } = await supabase.auth.signOut();
@@ -83,7 +98,8 @@ export const AuthContextProvider = ({ children }: AuthProviderProps) => {
                 isAuthLoading,
                 isAuthenticated,
                 signUpNewUser, 
-                signInUser, 
+                signInUser,
+                signInWithProvider,
                 signOutUser }}>
             {children}
         </AuthContext.Provider>

@@ -6,9 +6,8 @@ import { useAuth } from "../../context/useAuth";
 import { useAppChrome } from '@/context/useAppChrome';
 import { ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
 import queueIcon from '../../assets/queue-icon-4.png';
-import googleIcon from '../../assets/google-signin.svg';
-import appleIcon from '../../assets/apple-signin.svg';
 import AuthBackground from './AuthBackground';
+import ProviderSignIn from './ProviderSignIn';
 
 const passwordMismatch = 'Passwords must match.';
 
@@ -36,6 +35,7 @@ export default function SignUp() {
     const [password, setPassword] = useState<string>('');
     const [passwordConfirmation, setPasswordConfirmation] = useState('');
     const [loading, setLoading] = useState<boolean>(false);
+    const [isProviderRedirecting, setIsProviderRedirecting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [passwordVisible, setPasswordVisible] = useState(false);
 
@@ -60,6 +60,7 @@ export default function SignUp() {
 
     function continueToPassword(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (isProviderRedirecting) return;
         setEmail(email.trim());
         setStep('password');
     }
@@ -136,32 +137,15 @@ export default function SignUp() {
                                     />
                                 </div>
                             </div>
-                            <button className={styles.submitButton} type="submit">
+                            <button className={styles.submitButton} type="submit" disabled={isProviderRedirecting}>
                                 <span>Continue</span>
                                 <ArrowRight size={18} aria-hidden="true" />
                             </button>
                         </form>
-                        <div className={styles.divider} aria-hidden="true">or</div>
-                        <div className={styles.socialSignIn} role="group" aria-label="Other signup options">
-                            <button
-                                type="button"
-                                className={styles.providerButton}
-                                aria-label="Continue with Google (not available yet)"
-                                title="Google sign-up is not available yet"
-                                disabled
-                            >
-                                <img src={googleIcon} alt="" width={22} height={22} />
-                            </button>
-                            <button
-                                type="button"
-                                className={styles.providerButton}
-                                aria-label="Continue with Apple (not available yet)"
-                                title="Apple sign-up is not available yet"
-                                disabled
-                            >
-                                <img src={appleIcon} alt="" width={22} height={22} />
-                            </button>
-                        </div>
+                        <ProviderSignIn
+                            isRedirecting={isProviderRedirecting}
+                            setIsRedirecting={setIsProviderRedirecting}
+                        />
                     </>
                 )}
                 {step === 'password' && (

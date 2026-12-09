@@ -393,17 +393,21 @@
 	background: #ffffff0a;
 }
 
+.submitButton,
+.providerButton {
+	min-height: 52px;
+	border-radius: 9999px;
+}
+
 .submitButton {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 1rem;
-	min-height: 52px;
 	margin-top: 0.5rem;
 	padding: 0.875rem 1rem;
 
 	border: 1px solid #d8f2e4;
-	border-radius: 9999px;
 	background: #c2e9d4;
 	color: #15291e;
 	font-size: 0.9375rem;
@@ -456,23 +460,35 @@
 }
 
 .socialSignIn {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 1rem;
+	display: grid;
+	gap: 0.625rem;
 }
 
 .providerButton {
-	display: grid;
-	place-items: center;
-	flex-shrink: 0;
-	width: 52px;
-	height: 52px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	width: 100%;
+	padding: 6px 12px;
+	border: 1px solid transparent;
+	font-size: 0.875rem;
+	font-weight: 500;
+	line-height: 1.25rem;
+	cursor: pointer;
+}
 
-	border: 1px solid #ffffff26;
-	border-radius: 50%;
-	background: #ffffff0a;
-	box-shadow: inset 0 1px 0 #ffffff08;
+.googleButton {
+	border-color: #8e918f;
+	background: #131314;
+	color: #e3e3e3;
+	font-family: "Google Sans", Arial, sans-serif;
+}
+
+.appleButton {
+	background: #fff;
+	color: #000;
+	font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
 .providerButton:disabled {
@@ -481,7 +497,19 @@
 }
 
 .providerButton img {
+	flex-shrink: 0;
 	object-fit: contain;
+}
+
+.appleButton img {
+	filter: brightness(0);
+}
+
+.providerStatus {
+	margin: 0.625rem 0 0;
+	color: #d0ebdd;
+	font-size: 0.8125rem;
+	text-align: center;
 }
 
 .authFooter {
@@ -532,6 +560,7 @@
 .visibilityButton:focus-visible,
 .backButton:focus-visible,
 .submitButton:focus-visible,
+.providerButton:focus-visible,
 .authFooter a:focus-visible {
 	outline: 2px solid #b8e4cd;
 	outline-offset: 4px;

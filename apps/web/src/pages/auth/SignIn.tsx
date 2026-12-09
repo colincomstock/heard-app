@@ -1,24 +1,24 @@
 import styles from './Auth.module.css';
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
-import { useNavigate } from "react-router-dom";
 import { useAppChrome } from '@/context/useAppChrome';
 import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
 import queueIcon from '../../assets/queue-icon-4.png';
-import googleIcon from '../../assets/google-signin.svg';
-import appleIcon from '../../assets/apple-signin.svg';
 import AuthBackground from './AuthBackground';
+import ProviderSignIn from './ProviderSignIn';
 
 export default function SignIn() {
 
     const [email, setEmail] = useState<string>('');
     const [password, setPassword] = useState<string>('')
     const [loading, setLoading] = useState<boolean>(false);
+    const [isProviderRedirecting, setIsProviderRedirecting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [passwordVisible, setPasswordVisible] = useState(false);
 
-    const { signInUser } = useAuth()!;
+    const { signInUser } = useAuth();
+    const { state } = useLocation();
     const navigate = useNavigate();
     const { setHeader, resetHeader, setBottomBarVisible } = useAppChrome();
 
@@ -40,7 +40,7 @@ export default function SignIn() {
 
     async function handleSignIn(e: React.FormEvent) {
         e.preventDefault();
-        if (loading) return;
+        if (loading || isProviderRedirecting) return;
         setError(null);
         setLoading(true);
         try {
@@ -113,34 +113,19 @@ export default function SignIn() {
                             <span>{error}</span>
                         </p>
                     )}
-                    <button className={styles.submitButton} type="submit" disabled={loading}>
+                    <button className={styles.submitButton} type="submit" disabled={loading || isProviderRedirecting}>
                         <span>{loading ? 'Signing in...' : 'Sign in'}</span>
                         {loading
                             ? <LoaderCircle className={styles.spinner} size={18} aria-hidden="true" />
                             : <ArrowRight size={18} aria-hidden="true" />}
                     </button>
                 </form>
-                <div className={styles.divider} aria-hidden="true">or</div>
-                <div className={styles.socialSignIn} role="group" aria-label="Other sign-in options">
-                    <button
-                        type="button"
-                        className={styles.providerButton}
-                        aria-label="Continue with Google (not available yet)"
-                        title="Google sign-in is not available yet"
-                        disabled
-                    >
-                        <img src={googleIcon} alt="" width={22} height={22} />
-                    </button>
-                    <button
-                        type="button"
-                        className={styles.providerButton}
-                        aria-label="Continue with Apple (not available yet)"
-                        title="Apple sign-in is not available yet"
-                        disabled
-                    >
-                        <img src={appleIcon} alt="" width={22} height={22} />
-                    </button>
-                </div>
+                <ProviderSignIn
+                    disabled={loading}
+                    isRedirecting={isProviderRedirecting}
+                    setIsRedirecting={setIsProviderRedirecting}
+                    returnFailed={state?.providerSignInFailed === true}
+                />
             </div>
             <div className={styles.authFooter}>
                 <span>Don't have an account?</span>

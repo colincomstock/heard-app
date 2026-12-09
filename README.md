@@ -299,6 +299,15 @@ SPOTIFY_CLIENT_ID
 SPOTIFY_CLIENT_SECRET
 ```
 
+### Google and Apple sign-in
+
+In Supabase **Authentication → URL Configuration**, set the Site URL to the production web origin. Add the exact Heard `/auth/callback` URL for each web environment you use, such as `http://localhost:5173/auth/callback` for local Vite development. Keep the existing `/` redirect URLs for email confirmation. Configure your web host to serve the React app on direct requests to `/auth/callback`.
+
+- For Google, create a Web application OAuth client in Google Auth Platform. Enter Heard's web origin under **Authorized JavaScript origins** and the callback URL shown by Supabase under **Authorized redirect URIs**. The Supabase callback normally ends in `/auth/v1/callback`. Save the client ID and secret in the Supabase Google provider settings. [Supabase Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+- For Apple, associate a Services ID with the eligible app's primary App ID, then register the Supabase auth hostname and `/auth/v1/callback` URL in Apple Developer. Save the Services ID and the signed client secret in the Supabase Apple provider settings. Store the signing key securely and rotate the client secret before its six-month expiry. [Supabase Apple setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-apple)
+
+Set `VITE_GOOGLE_SIGN_IN_ENABLED=true` and `VITE_APPLE_SIGN_IN_ENABLED=true` independently when building the web app. Each button is hidden by default. Enable a provider in a test environment first and complete a real sign-in before enabling it in production. Store the provider secrets in Supabase Auth.
+
 ### Profile photo uploads
 
 Set `CORS_ALLOWED_ORIGINS` on the deployed API to a comma-separated list of web app origins, including the port when applicable. Set `AVATAR_PUBLIC_BASE_URL` to the deployed Worker's HTTPS origin. To try uploads with test accounts, set `AVATAR_UPLOAD_MODE=allowlist` and set `AVATAR_UPLOAD_USER_IDS` to their comma-separated Supabase user IDs. The `authenticated` mode allows any signed-in user to upload. Leaving the mode unset disables uploads.

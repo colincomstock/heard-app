@@ -1,6 +1,9 @@
 import { createContext } from "react";
 import type { Session, AuthError, AuthResponse } from "@supabase/supabase-js";
 
+export const oauthCallbackPath = '/auth/callback';
+export type SignInProvider = 'google' | 'apple';
+
 export type AuthResult<TData = undefined> = 
     | { success: true; data?: TData }
     | { success: false; error?: AuthError | Error | string };
@@ -13,6 +16,7 @@ export interface AuthContextType {
     isAuthenticated: boolean;
     signUpNewUser: (email: string, password: string) => Promise<AuthResult<AuthResponse["data"]>>;
     signInUser: (email: string, password: string) => Promise<AuthResult<AuthResponse["data"]>>;
+    signInWithProvider: (provider: SignInProvider) => Promise<AuthResult>;
     signOutUser: () => Promise<AuthResult>;
 }
 

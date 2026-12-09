@@ -61,6 +61,7 @@ function renderOnboarding(path = '/', isAuthenticated = true) {
     isAuthLoading: false,
     isAuthenticated,
     signInUser: vi.fn(),
+    signInWithProvider: vi.fn(),
     signUpNewUser: vi.fn(),
     signOutUser: vi.fn(),
   }

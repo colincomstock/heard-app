@@ -8,8 +8,11 @@ import PrivateRoute, { profileDetailsPath, profileSetupPath } from './PrivateRou
 import ProfileSetup from '../pages/auth/ProfileSetup';
 import ProfileDetails from '../pages/auth/ProfileDetails';
 import Saved from '../pages/saved/Saved';
+import OAuthCallback from '../pages/auth/OAuthCallback';
+import { oauthCallbackPath } from '../context/AuthContext';
 
 export const router = createBrowserRouter([
+    { path: oauthCallbackPath, element: <OAuthCallback /> },
     {
         element: <App />,
         children: [
