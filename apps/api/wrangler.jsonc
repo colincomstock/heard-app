@@ -6,7 +6,15 @@
   "r2_buckets": [
     {
         "binding": "PFPS",
-        "bucket_name": "heard-pfps"
+        "bucket_name": "heard-pfps",
+        "remote": true
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "AVATAR_UPLOAD_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 10, "period": 60 }
     }
   ]
   // "compatibility_flags": [

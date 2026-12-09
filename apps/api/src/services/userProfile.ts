@@ -27,6 +27,21 @@ export async function getUserProfile({ supabase, userId }: UserProfileArgs) {
     return profile;
 }
 
+export async function setUserAvatar({ supabase, userId, pfpUrl }: UserProfileArgs & { pfpUrl: string }) {
+    const { data: profile, error } = await supabase
+        .from('profile')
+        .update({ pfp_url: pfpUrl })
+        .eq('id', userId)
+        .select(profileFields)
+        .maybeSingle();
+
+    if (error) {
+        throw new Error('Failed to save avatar reference', { cause: error });
+    }
+
+    return profile;
+}
+
 export async function createUserProfile({ supabase, userId, handle, displayName }: CreateUserProfileArgs) {
     const { data: profile, error } = await supabase
         .from('profile')

@@ -298,3 +298,11 @@ APPLE_MUSIC_PRIVATE_KEY
 SPOTIFY_CLIENT_ID
 SPOTIFY_CLIENT_SECRET
 ```
+
+### Profile photo uploads
+
+Set `CORS_ALLOWED_ORIGINS` on the deployed API to a comma-separated list of web app origins, including the port when applicable. Set `AVATAR_PUBLIC_BASE_URL` to the deployed Worker's HTTPS origin. To try uploads with test accounts, set `AVATAR_UPLOAD_MODE=allowlist` and set `AVATAR_UPLOAD_USER_IDS` to their comma-separated Supabase user IDs. The `authenticated` mode allows any signed-in user to upload. Leaving the mode unset disables uploads.
+
+The local web app can point to the deployed API during testing. Set `VITE_AVATAR_UPLOADS_ENABLED=true` when building a hosted web app with the photo picker enabled. On **Continue**, `PUT /me/avatar` replaces the signed-in user's R2 image and saves its public URL to `profile.pfp_url`. The Worker serves the image from `/avatars/:filename`.
+
+For fully local persistence tests, use a local Supabase database and set `AVATAR_PUBLIC_BASE_URL` to the local Worker origin in `apps/api/.dev.vars` with the upload mode and test user ID. Leave `HEARD_LOCAL_DEV` unset on deployed Workers.

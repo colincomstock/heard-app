@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useAuth } from '@/context/useAuth';
 import { onboardingProfileQueryKey } from '@/hooks/useOnboardingProfile';
-import { saveProfileBio } from '@/lib/api/me';
+import { saveProfileAvatar, saveProfileBio } from '@/lib/api/me';
 import AuthBackground from './AuthBackground';
 import styles from './Auth.module.css';
 
@@ -15,13 +15,15 @@ export default function ProfileDetails() {
     const queryClient = useQueryClient();
     const navigate = useNavigate();
     const [bio, setBio] = useState('');
+    const [photo, setPhoto] = useState<Blob | null>(null);
+    const [editingPhoto, setEditingPhoto] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!accessToken || !userId || saving) return;
-        if (!bio.trim()) {
+        if (!accessToken || !userId || saving || editingPhoto) return;
+        if (!bio.trim() && !photo) {
             navigate('/', { replace: true });
             return;
         }
@@ -30,12 +32,16 @@ export default function ProfileDetails() {
         setSaving(true);
         setError('');
         try {
-            const result = await saveProfileBio(accessToken, bio);
             await queryClient.cancelQueries({ queryKey });
-            queryClient.setQueryData(queryKey, result);
+            if (bio.trim()) {
+                queryClient.setQueryData(queryKey, await saveProfileBio(accessToken, bio));
+            }
+            if (photo) {
+                queryClient.setQueryData(queryKey, await saveProfileAvatar(accessToken, photo));
+            }
             navigate('/', { replace: true });
         } catch (error) {
-            setError(error instanceof Error ? error.message : 'Could not save your bio.');
+            setError(error instanceof Error ? error.message : 'Could not save your profile details.');
         } finally {
             setSaving(false);
         }
@@ -49,9 +55,10 @@ export default function ProfileDetails() {
                     <h1>Add to your profile</h1>
                     <p>This step is optional.</p>
                 </header>
-                {import.meta.env.DEV && accessToken && (
+                {(import.meta.env.DEV || import.meta.env.VITE_AVATAR_UPLOADS_ENABLED === 'true') && accessToken && (
                     <Suspense fallback={<p role="status">Loading photo picker…</p>}>
-                        <AvatarPicker token={accessToken} />
+                        <AvatarPicker editing={editingPhoto} disabled={saving}
+                            onEditingChange={setEditingPhoto} onCropChange={setPhoto} />
                     </Suspense>
                 )}
                 <form className={styles.form} onSubmit={handleSubmit} aria-busy={saving}>
@@ -61,7 +68,7 @@ export default function ProfileDetails() {
                             onChange={(event) => setBio(event.target.value)} readOnly={saving} />
                     </div>
                     {error && <p className={styles.error} role="alert">{error}</p>}
-                    <button className={styles.submitButton} type="submit" disabled={saving}>
+                    <button className={styles.submitButton} type="submit" disabled={saving || editingPhoto}>
                         {saving ? 'Saving…' : 'Continue'}
                         <ArrowRight size={18} aria-hidden="true" />
                     </button>

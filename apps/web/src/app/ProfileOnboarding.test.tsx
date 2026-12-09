@@ -10,7 +10,13 @@ import { router as appRouter } from './router'
 vi.mock('./AppShell', () => ({ default: () => <Outlet /> }))
 vi.mock('../pages/queue/QueueFeed', () => ({ default: () => <h1>Queue</h1> }))
 vi.mock('../pages/auth/AuthBackground', () => ({ default: () => null }))
-vi.mock('../pages/auth/AvatarPicker', () => ({ default: () => null }))
+vi.mock('../pages/auth/AvatarPicker', () => ({
+  default: ({ onCropChange }: { onCropChange: (crop: Blob) => void }) => (
+    <button type="button" onClick={() => onCropChange(new Blob(['crop'], { type: 'image/png' }))}>
+      Save crop
+    </button>
+  ),
+}))
 
 const apiOrigin = 'https://heard-api.example.invalid'
 const profileUrl = `${apiOrigin}/me/profile`
@@ -157,6 +163,7 @@ test('offers optional details after creating a profile and skips setup on return
   await user.click(screen.getByRole('button', { name: 'Create profile' }))
 
   expect(await screen.findByRole('heading', { name: 'Add to your profile' })).toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: 'Save crop' }))
   await user.click(screen.getByRole('link', { name: 'Skip' }))
   expect(await screen.findByRole('heading', { name: 'Queue' })).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/')
@@ -195,5 +202,31 @@ test('saves the optional bio before opening Queue', async () => {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ bio }),
+  })
+})
+
+test('uploads a selected crop only when continuing and can retry a failed save', async () => {
+  const fetchMock = mockRequests(
+    Response.json({ profile: null }),
+    Response.json({ profile }, { status: 201 }),
+    Response.json({ error: 'Could not save your photo.' }, { status: 500 }),
+    Response.json({ profile: { ...profile, pfpUrl: `${apiOrigin}/avatars/${profile.id}.png` } }),
+  )
+  const { user } = renderOnboarding()
+
+  await user.type(await screen.findByRole('textbox', { name: 'Handle' }), profile.handle)
+  await user.type(screen.getByRole('textbox', { name: 'Display name' }), profile.displayName)
+  await user.click(screen.getByRole('button', { name: 'Create profile' }))
+  await user.click(await screen.findByRole('button', { name: 'Save crop' }))
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not save your photo.')
+  await user.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(await screen.findByRole('heading', { name: 'Queue' })).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenNthCalledWith(4, `${apiOrigin}/me/avatar`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'image/png' },
+    body: expect.any(Blob),
   })
 })

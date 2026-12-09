@@ -46,12 +46,27 @@ function submitProfile(body: unknown) {
   }, bindings)
 }
 
-test.each(['GET', 'POST'])('%s /me/profile requires an authenticated session', async (method) => {
+test.each(['GET', 'POST', 'PATCH'])('%s /me/profile requires an authenticated session', async (method) => {
   const fetchMock = mockSupabase()
   const response = await app.request(profilePath, { method }, bindings)
 
   expect(response.status).toBe(401)
   expect(fetchMock).not.toHaveBeenCalled()
+})
+
+test('limits a bio update to the authenticated account and writable field', async () => {
+  const fetchMock = mockSupabase(Response.json({ ...profile, bio: 'A bio.' }))
+  const response = await app.request(profilePath, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: 'another-user', bio: ' A bio. ', pfpUrl: 'https://example.invalid/photo.png' }),
+  }, bindings)
+
+  expect(response.status).toBe(200)
+  const [url, update] = fetchMock.mock.calls[1]
+  expect(new URL(url instanceof Request ? url.url : url).searchParams.get('id')).toBe(`eq.${sessionUserId}`)
+  expect(update?.method).toBe('PATCH')
+  expect(JSON.parse(String(update?.body))).toEqual({ bio: 'A bio.' })
 })
 
 test('returns a null profile for an authenticated user who still needs setup', async () => {
