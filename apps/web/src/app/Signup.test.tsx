@@ -108,7 +108,7 @@ test('shows where to confirm when signup returns no session', async () => {
   expect(auth.signUp).toHaveBeenCalledWith({
     email,
     password,
-    options: { emailRedirectTo: `${window.location.origin}/` },
+    options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
   })
   expect(fetch).not.toHaveBeenCalled()
 })
@@ -154,15 +154,37 @@ test('continues to profile setup when signup returns a session immediately', asy
   expect(router.state.location.pathname).toBe('/profile/setup')
 })
 
-test('uses the restored session when a confirmation link returns to Heard', async () => {
+test.each(['/auth/confirm', '/'])('uses the restored session when a confirmation link returns to %s', async (path) => {
   auth.getSession.mockResolvedValue({ data: { session } })
-  const { router } = renderAuth('/')
+  const { router } = renderAuth(path)
 
   expect(await screen.findByRole('heading', { name: 'Set up your profile.' })).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/profile/setup')
   expect(fetch).toHaveBeenCalledWith('https://heard-api.example.invalid/me/profile', expect.objectContaining({
     headers: { Authorization: `Bearer ${session.access_token}` },
   }))
+})
+
+test.each([
+  { path: '/auth/confirm#error=access_denied&error_code=otp_expired', existingSession: null },
+  { path: '/auth/confirm?error_code=otp_expired', existingSession: session },
+])('offers to resend an unusable signup confirmation link at $path', async ({ path, existingSession }) => {
+  auth.getSession.mockResolvedValue({ data: { session: existingSession } })
+  auth.resend.mockResolvedValue({ error: null })
+  const { router, user } = renderAuth(path)
+
+  expect(await screen.findByRole('heading', { name: 'Confirmation link unavailable' })).toBeInTheDocument()
+  expect(router.state.location).toMatchObject({ pathname: '/resend-confirmation', search: '', hash: '' })
+  expect(router.state.historyAction).toBe('REPLACE')
+  expect(fetch).not.toHaveBeenCalled()
+
+  await user.type(screen.getByRole('textbox', { name: 'Email' }), email)
+  await user.click(screen.getByRole('button', { name: 'Resend confirmation email' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('If there’s an account waiting for confirmation')
+  expect(auth.resend).toHaveBeenCalledExactlyOnceWith({
+    type: 'signup', email, options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
+  })
 })
 
 test('explains confirmation email rate limits and lets the user retry', async () => {
@@ -322,7 +344,7 @@ test('lets the signup confirmation screen resend after the initial cooldown', as
   await act(async () => { fireEvent.click(resend) })
 
   expect(auth.resend).toHaveBeenCalledExactlyOnceWith({
-    type: 'signup', email, options: { emailRedirectTo: `${window.location.origin}/` },
+    type: 'signup', email, options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
   })
   expect(resend).toBeDisabled()
 })

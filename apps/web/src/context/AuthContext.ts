@@ -2,7 +2,7 @@ import { createContext } from "react";
 import type { Session, AuthError, AuthResponse } from "@supabase/supabase-js";
 
 export const oauthCallbackPath = '/auth/callback';
-export const signupConfirmationPath = '/';
+export const signupConfirmationPath = '/auth/confirm';
 export type SignInProvider = 'google' | 'apple';
 
 export type AuthResult<TData = undefined> = 

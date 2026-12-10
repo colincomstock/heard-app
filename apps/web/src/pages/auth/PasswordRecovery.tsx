@@ -64,9 +64,15 @@ export function ForgotPassword() {
 export function ResendConfirmation() {
     const { state } = useLocation();
     const email = typeof state?.email === 'string' ? state.email : '';
+    const confirmationLinkFailed = state?.confirmationLinkFailed === true;
 
     return (
-        <RecoveryPage title="Confirm your email" description="Request another link to finish signing up.">
+        <RecoveryPage
+            title={confirmationLinkFailed ? 'Confirmation link unavailable' : 'Confirm your email'}
+            description={confirmationLinkFailed
+                ? 'This link may have expired or already been used. Request a new link or sign in if you’ve already confirmed your email.'
+                : 'Request another link to finish signing up.'}
+        >
             <AuthEmailForm type="confirmation" initialEmail={email} />
         </RecoveryPage>
     );

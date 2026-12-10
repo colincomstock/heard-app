@@ -8,12 +8,13 @@ import PrivateRoute, { profileDetailsPath, profileSetupPath } from './PrivateRou
 import ProfileSetup from '../pages/auth/ProfileSetup';
 import ProfileDetails from '../pages/auth/ProfileDetails';
 import Saved from '../pages/saved/Saved';
-import OAuthCallback from '../pages/auth/OAuthCallback';
+import AuthCallback from '../pages/auth/AuthCallback';
 import { ForgotPassword, PasswordRecoveryRedirect, ResendConfirmation, ResetPassword } from '../pages/auth/PasswordRecovery';
-import { oauthCallbackPath } from '../context/AuthContext';
+import { oauthCallbackPath, signupConfirmationPath } from '../context/AuthContext';
 
 export const router = createBrowserRouter([
-    { path: oauthCallbackPath, element: <OAuthCallback /> },
+    { path: oauthCallbackPath, element: <AuthCallback type="oauth" /> },
+    { path: signupConfirmationPath, element: <AuthCallback type="signup-confirmation" /> },
     { path: '/forgot-password', element: <ForgotPassword /> },
     { path: '/reset-password', element: <ResetPassword /> },
     { path: '/resend-confirmation', element: <ResendConfirmation /> },
