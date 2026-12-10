@@ -16,9 +16,15 @@
     "lint:web": "npm run lint --workspace=apps/web",
 
     "typecheck:api": "npm run typecheck --workspace=apps/api",
-    
+
+    "test": "npm run test:web && npm run test:api",
+    "test:api": "npm run test --workspace=apps/api --",
+    "test:web": "npm run test --workspace=apps/web --",
+    "test:api:watch": "npm run test:watch --workspace=apps/api --",
+    "test:web:watch": "npm run test:watch --workspace=apps/web --",
+
     "check": "npm run build:web && npm run lint:web && npm run typecheck:api && npm run lint:api",
 
-    "db:types": "supabase gen types typescript --project-id pmbnzbpxcghgdkevhtxw --schema public > apps/api/src/types/database.types.ts"
+    "db:types": "node scripts/generate-database-types.mjs"
   }
 }

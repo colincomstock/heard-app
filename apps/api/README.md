@@ -3,9 +3,7 @@ npm install
 npm run dev
 ```
 
-```txt
-npm run deploy
-```
+See [deployment setup](../../AGENTS.md#deployment-and-optional-uploads) for the required web origins.
 
 [For generating/synchronizing types based on your Worker configuration run](https://developers.cloudflare.com/workers/wrangler/commands/#types):
 

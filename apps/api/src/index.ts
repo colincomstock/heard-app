@@ -8,14 +8,19 @@ import { MeRoute } from './routes/me'
 import { PostsRoute } from './routes/posts'
 import { QueueRoute } from './routes/queue'
 import { CommentsRoute } from './routes/comments'
+import { AvatarReadRoute, AvatarUploadRoute } from './routes/avatars'
 
 const app = new Hono<{ Bindings: Bindings }>()
 
-// CORS middleware currently in dev configuration, should be updated for production to only allow specific origins
-app.use('*', 
+app.use('*',
   cors({
-    origin: '*',
-    allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    origin: (origin, c) => {
+      const env = c.env as Bindings | undefined;
+      if (env?.HEARD_LOCAL_DEV === 'true') return origin;
+      const allowedOrigins = env?.CORS_ALLOWED_ORIGINS?.split(',').map((value) => value.trim());
+      return allowedOrigins?.includes(origin) ? origin : null;
+    },
+    allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization'],
   })
 );
@@ -25,10 +30,13 @@ app.get('/', (c) => {
 });
 
 app.route('/health', HealthRoute);
+app.route('/avatars', AvatarReadRoute);
 
 app.use('*', requireAuth);
 
 app.route('/profile', ProfilesRoute);
+
+app.route('/me/avatar', AvatarUploadRoute);
 
 app.route('/me', MeRoute);
 
