@@ -134,6 +134,14 @@ A profile includes user identity, profile metadata, follower/following counts, p
 
 Profiles are important to the trust model of Heard. A user should be able to look at someone's posts, genres, and taste patterns to quickly determine if that user aligns with their interests before adding them to their network.
 
+## Accounts and onboarding
+
+People can create a Heard account with email and password or continue with Google. New members choose a unique handle and display name, then get the option to add a bio and profile photo before opening Queue. Returning members go straight to Queue.
+
+Email sign-up includes address confirmation and a way to resend the confirmation link. Password recovery lets members regain access to their existing profile. The account emails use the dark teal and mint styling from Heard’s sign-in screen.
+
+Apple sign-in uses the same onboarding flow and is awaiting provider configuration and live testing.
+
 ## <img width="20" height="20" alt="queue-icon-4" src="https://github.com/user-attachments/assets/0850780b-6710-4293-9440-e8ef2c359de6" /> &nbsp;Supabase Database
 
 Heard uses Supabase as the primary application database and authentication provider. The ERD is pictured below:
@@ -261,40 +269,4 @@ The shared types package keeps app-level contracts consistent between the fronte
 - Built a global audio preview system with a single audio instance, active post ownership, playback progress, mute state, and play/pause controls
 - Used IntersectionObserver to auto-play and pause previews as queue posts enter and leave view
 - Derived post visual styling from Apple Music artwork metadata and genre colors
-- Added linting and typechecking across frontend and backend workspaces
-
-## Quality Checks
-The project includes linting, typechecking, and production build checks.
-```text
-npm run build:web
-npm run lint:web
-npm run typecheck:web
-npm run lint:api
-npm run typecheck:api
-```
-A root-level check script can be used to run the main validation suite:
-```text
-npm run check
-```
-
-## Local Development
-Heard is not packaged as a plug-and-play open-source app. Running the full project locally requires Supabase configuration, Cloudflare Worker bindings, Apple Music credentials, and Spotify credentials. This is intended to be an public repo to display progress, but will be accessible through the app I will launch, and through the web after.
-
-Basic setup:
-```text
-npm install
-npm run dev:web
-npm run dev:api
-```
-
-Required environment values include:
-```text
-VITE_API_URL
-VITE_SUPABASE_URL
-VITE_SUPABASE_ANON_KEY
-APPLE_MUSIC_TEAM_ID
-APPLE_MUSIC_KEY_ID
-APPLE_MUSIC_PRIVATE_KEY
-SPOTIFY_CLIENT_ID
-SPOTIFY_CLIENT_SECRET
-```
+- Added linting and type checking across both workspaces, with automated coverage for account creation, password recovery, onboarding, and API routes

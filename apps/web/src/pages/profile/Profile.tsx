@@ -3,7 +3,7 @@ import ProfilePost from '../../features/post/PostCondensed';
 import ProfileHeader from '../../features/profile/ProfileHeader';
 import { useAuth } from '@/context/useAuth';
 import { useNavigate } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAppChrome } from '@/context/useAppChrome';
 import { Ellipsis } from 'lucide-react';
 import { useMe } from '@/hooks/useMe';
@@ -27,7 +27,9 @@ const emptyProfile: ProfileFull = {
 
 export default function Profile() {
     
-    const { session, signOutUser } = useAuth()!;
+    const { session, signOutUser } = useAuth();
+    const [isSigningOut, setIsSigningOut] = useState(false);
+    const [hasSignOutError, setHasSignOutError] = useState(false);
     const navigate = useNavigate();
 
     const { data, isPending, isError } = useMe();
@@ -59,14 +61,22 @@ export default function Profile() {
     
     
 
-    async function handleSignOut(e: React.MouseEvent<HTMLButtonElement>) {
-        e.preventDefault();
+    async function handleSignOut() {
+        if (isSigningOut) return;
+        setHasSignOutError(false);
+        setIsSigningOut(true);
         try {
-            await signOutUser();
-            navigate('/signin');
+            const result = await signOutUser();
+            if (result.success) {
+                navigate('/signin', { replace: true });
+            } else {
+                setHasSignOutError(true);
+            }
         } catch (error) {
             console.error('Error signing out:', error);
-            alert('An error occurred while signing out. Please try again.');
+            setHasSignOutError(true);
+        } finally {
+            setIsSigningOut(false);
         }
     }
 
@@ -103,8 +113,11 @@ export default function Profile() {
                     <span>end of posts.</span>
                 )}
             </div>
-            <div>
-                <button onClick={handleSignOut}>Sign Out {session?.user?.email}</button>
+            <div className={styles.signOut}>
+                <button type="button" disabled={isSigningOut} onClick={handleSignOut}>
+                    {isSigningOut ? 'Signing out…' : `Sign out${session?.user.email ? ` ${session.user.email}` : ''}`}
+                </button>
+                {hasSignOutError && <p role="alert">Couldn’t sign you out. Please try again.</p>}
             </div>
         </div>
     )

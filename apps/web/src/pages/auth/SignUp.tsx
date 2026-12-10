@@ -1,20 +1,48 @@
-import styles from './SignUp.module.css';
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import styles from './Auth.module.css';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { isAuthError } from '@supabase/supabase-js';
 import { useAuth } from "../../context/useAuth";
-import { useNavigate } from "react-router-dom";
 import { useAppChrome } from '@/context/useAppChrome';
+import { ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
+import queueIcon from '../../assets/queue-icon-4.png';
+import AuthBackground from './AuthBackground';
+import ProviderSignIn from './ProviderSignIn';
+import AuthEmailForm from './AuthEmailForm';
+
+const passwordMismatch = 'Passwords must match.';
+
+function signupErrorMessage(error: unknown) {
+    switch (isAuthError(error) ? error.code : undefined) {
+        case 'email_address_not_authorized':
+            return 'Confirmation emails can’t be sent to this address right now.';
+        case 'over_email_send_rate_limit':
+            return 'Too many confirmation emails have been requested. Wait before trying again.';
+        case 'over_request_rate_limit':
+            return 'Too many signup attempts. Wait a few minutes before trying again.';
+        case 'weak_password':
+            return 'Choose a stronger password and try again.';
+        case 'signup_disabled':
+        case 'email_provider_disabled':
+            return 'Email signup is unavailable right now.';
+        default:
+            return 'We couldn’t create your account. Please try again.';
+    }
+}
 
 export default function SignUp() {
-
+    const [step, setStep] = useState<'email' | 'password' | 'confirmation'>('email');
     const [email, setEmail] = useState<string>('');
     const [password, setPassword] = useState<string>('');
+    const [passwordConfirmation, setPasswordConfirmation] = useState('');
     const [loading, setLoading] = useState<boolean>(false);
+    const [isProviderRedirecting, setIsProviderRedirecting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [passwordVisible, setPasswordVisible] = useState(false);
 
-    const { signUpNewUser } = useAuth()!;
+    const { signUpNewUser } = useAuth();
     const navigate = useNavigate();
-    const { setHeader, resetHeader } = useAppChrome();
+    const { setHeader, resetHeader, setBottomBarVisible } = useAppChrome();
 
     useEffect(() => {
         setHeader({
@@ -23,22 +51,53 @@ export default function SignUp() {
             left: null,
             right: null,
         });
+        setBottomBarVisible(false);
+
         return () => {
             resetHeader();
+            setBottomBarVisible(true);
         };
-    }, [setHeader, resetHeader]);
+    }, [setHeader, resetHeader, setBottomBarVisible]);
 
-    async function handleSignup(e: React.FormEvent) {
-        e.preventDefault();
+    function continueToPassword(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (isProviderRedirecting) return;
+        setEmail(email.trim());
+        setStep('password');
+    }
+
+    function editEmail() {
+        setError(null);
+        setPassword('');
+        setPasswordConfirmation('');
+        setPasswordVisible(false);
+        setStep('email');
+    }
+
+    async function handleSignup(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (loading) return;
+        if (password !== passwordConfirmation) {
+            setError(passwordMismatch);
+            return;
+        }
+
+        setError(null);
         setLoading(true);
         try {
-            const result = await signUpNewUser(email, password);
-            if (result.success) {
-                navigate('/'); // Redirect to queue page after successful signup
+            const result = await signUpNewUser(email.trim(), password);
+            if (!result.success) {
+                setError(signupErrorMessage(result.error));
+            } else if (result.data?.session) {
+                navigate('/', { replace: true });
             } else {
-                console.error('Signup failed:', result.error);            }
+                setPassword('');
+                setPasswordConfirmation('');
+                setPasswordVisible(false);
+                setStep('confirmation');
+            }
         } catch {
-            setError('An unexpected error occurred during signup.');
+            setError('Something went wrong. Please try again in a moment.');
         } finally {
             setLoading(false);
         }
@@ -46,21 +105,127 @@ export default function SignUp() {
 
 
     return (
-        <div className={styles.authPage}>
-            <div className={styles.signUp}>
-                <h1>Sign Up</h1>
-                <span>Already have an account? <Link to='/signin'>Sign In</Link></span>
-                <form onSubmit={handleSignup}>
-                    <label htmlFor="email">Email:</label>
-                    <input type="email" id="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-                    <br />
-                    <label htmlFor="password">Password:</label>
-                    <input type="password" id="password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-                    <br />
-                    <button type="submit" disabled={loading}>Sign Up</button>
-                    {error && <p className={styles.error}>{error}</p>}
-                </form>
+        <main className={styles.authPage}>
+            <AuthBackground />
+            <div className={styles.authContent}>
+                <div className={styles.brand} aria-label="Heard">
+                    <img src={queueIcon} alt="" width={36} height={36} />
+                    <span>heard</span>
+                </div>
+                {step === 'confirmation' && (
+                    <>
+                        <header className={styles.intro}>
+                            <h1>Check your email</h1>
+                            <p role="status">Open the confirmation link sent to <strong>{email}</strong> to finish signing up.</p>
+                        </header>
+                        <AuthEmailForm type="confirmation" initialEmail={email} signupEmailSent />
+                    </>
+                )}
+                {step === 'email' && (
+                    <>
+                        <header className={styles.intro}>
+                            <h1>Create an account.</h1>
+                            <p>Good music starts with good company.</p>
+                        </header>
+                        <form className={styles.form} onSubmit={continueToPassword}>
+                            <div className={styles.field}>
+                                <label htmlFor="email">Email</label>
+                                <div className={styles.inputShell}>
+                                    <Mail size={18} aria-hidden="true" />
+                                    <input
+                                        type="email" id="email" name="email"
+                                        autoComplete="email" autoCapitalize="none" spellCheck={false}
+                                        placeholder="you@example.com" value={email}
+                                        onChange={(e) => setEmail(e.target.value)}
+                                        required
+                                    />
+                                </div>
+                            </div>
+                            <button className={styles.submitButton} type="submit" disabled={isProviderRedirecting}>
+                                <span>Continue</span>
+                                <ArrowRight size={18} aria-hidden="true" />
+                            </button>
+                        </form>
+                        <ProviderSignIn
+                            isRedirecting={isProviderRedirecting}
+                            setIsRedirecting={setIsProviderRedirecting}
+                        />
+                    </>
+                )}
+                {step === 'password' && (
+                    <>
+                        <header className={styles.intro}>
+                            <h1>Create a password</h1>
+                            <p>{email}</p>
+                        </header>
+                        <form className={styles.form} onSubmit={handleSignup} aria-busy={loading}>
+                            <div className={styles.field}>
+                                <label htmlFor="password">Password</label>
+                                <div className={styles.inputShell}>
+                                    <LockKeyhole size={18} aria-hidden="true" />
+                                    <input
+                                        type={passwordVisible ? 'text' : 'password'} id="password" name="password"
+                                        autoComplete="new-password" placeholder="Create a password"
+                                        value={password}
+                                        onChange={(e) => {
+                                            setPassword(e.target.value);
+                                            setError(null);
+                                        }}
+                                        readOnly={loading} required
+                                    />
+                                    <button
+                                        type="button" className={styles.visibilityButton}
+                                        aria-label={passwordVisible ? 'Hide passwords' : 'Show passwords'}
+                                        title={passwordVisible ? 'Hide passwords' : 'Show passwords'}
+                                        aria-controls="password password-confirmation"
+                                        onClick={() => setPasswordVisible((visible) => !visible)}
+                                    >
+                                        {passwordVisible ? <EyeOff size={18} /> : <Eye size={18} />}
+                                    </button>
+                                </div>
+                            </div>
+                            <div className={styles.field}>
+                                <label htmlFor="password-confirmation">Confirm password</label>
+                                <div className={styles.inputShell}>
+                                    <LockKeyhole size={18} aria-hidden="true" />
+                                    <input
+                                        type={passwordVisible ? 'text' : 'password'}
+                                        id="password-confirmation" name="passwordConfirmation"
+                                        autoComplete="new-password" value={passwordConfirmation}
+                                        onChange={(e) => {
+                                            setPasswordConfirmation(e.target.value);
+                                            setError(null);
+                                        }}
+                                        aria-invalid={error === passwordMismatch}
+                                        aria-describedby={error === passwordMismatch ? 'signup-error' : undefined}
+                                        readOnly={loading} required
+                                    />
+                                </div>
+                            </div>
+                            {error && (
+                                <p className={styles.error} id="signup-error" role="alert">
+                                    <CircleAlert size={18} aria-hidden="true" />
+                                    <span>{error}</span>
+                                </p>
+                            )}
+                            <button className={styles.submitButton} type="submit" disabled={loading}>
+                                <span>{loading ? 'Creating account...' : 'Create account'}</span>
+                                {loading
+                                    ? <LoaderCircle className={styles.spinner} size={18} aria-hidden="true" />
+                                    : <ArrowRight size={18} aria-hidden="true" />}
+                            </button>
+                            <button type="button" className={styles.backButton} onClick={editEmail} disabled={loading}>
+                                <ArrowLeft size={16} aria-hidden="true" />
+                                <span>Edit email</span>
+                            </button>
+                        </form>
+                    </>
+                )}
             </div>
-        </div>
+            <div className={styles.authFooter}>
+                {step !== 'confirmation' && <span>Already have an account?</span>}
+                <Link to='/signin'>Sign in</Link>
+            </div>
+        </main>
     )
 }
