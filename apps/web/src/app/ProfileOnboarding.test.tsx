@@ -38,6 +38,7 @@ const session: NonNullable<AuthContextType['session']> = {
 
 beforeEach(() => {
   vi.stubEnv('VITE_API_URL', apiOrigin)
+  vi.stubEnv('VITE_AVATAR_UPLOADS_ENABLED', undefined)
 })
 
 afterEach(() => {
@@ -153,6 +154,7 @@ test('shows a taken handle as a field error and keeps the entered values', async
 })
 
 test('offers optional details after creating a profile and skips setup on return', async () => {
+  vi.stubEnv('VITE_AVATAR_UPLOADS_ENABLED', 'true')
   const fetchMock = mockRequests(
     Response.json({ profile: null }),
     Response.json({ profile }, { status: 201 }),
@@ -197,6 +199,8 @@ test('saves the optional bio before opening Queue', async () => {
   await user.type(screen.getByRole('textbox', { name: 'Display name' }), profile.displayName)
   await user.click(screen.getByRole('button', { name: 'Create profile' }))
   await user.type(await screen.findByRole('textbox', { name: 'Bio' }), bio)
+  expect(screen.queryByText('Loading photo picker…')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Save crop' })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Continue' }))
 
   expect(await screen.findByRole('heading', { name: 'Queue' })).toBeInTheDocument()
@@ -208,6 +212,7 @@ test('saves the optional bio before opening Queue', async () => {
 })
 
 test('uploads a selected crop only when continuing and can retry a failed save', async () => {
+  vi.stubEnv('VITE_AVATAR_UPLOADS_ENABLED', 'true')
   const fetchMock = mockRequests(
     Response.json({ profile: null }),
     Response.json({ profile }, { status: 201 }),

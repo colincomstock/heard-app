@@ -55,7 +55,7 @@ export default function ProfileDetails() {
                     <h1>Add to your profile</h1>
                     <p>This step is optional.</p>
                 </header>
-                {(import.meta.env.DEV || import.meta.env.VITE_AVATAR_UPLOADS_ENABLED === 'true') && accessToken && (
+                {import.meta.env.VITE_AVATAR_UPLOADS_ENABLED === 'true' && accessToken && (
                     <Suspense fallback={<p role="status">Loading photo picker…</p>}>
                         <AvatarPicker editing={editingPhoto} disabled={saving}
                             onEditingChange={setEditingPhoto} onCropChange={setPhoto} />

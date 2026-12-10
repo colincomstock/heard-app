@@ -313,8 +313,16 @@ test.each([
   })
 })
 
-test('offers a retry when the password reset request fails to reach Supabase', async () => {
-  auth.resetPasswordForEmail.mockRejectedValueOnce(new Error('Disconnected')).mockResolvedValueOnce({ error: null })
+test.each([
+  { failure: 'network failure', error: new Error('Disconnected') },
+  { failure: 'provider failure', error: new AuthApiError('Mail service unavailable', 500, 'unexpected_failure') },
+])('offers a retry when a password reset request has a $failure', async ({ error }) => {
+  if (error instanceof AuthApiError) {
+    auth.resetPasswordForEmail.mockResolvedValueOnce({ error })
+  } else {
+    auth.resetPasswordForEmail.mockRejectedValueOnce(error)
+  }
+  auth.resetPasswordForEmail.mockResolvedValueOnce({ error: null })
   const { user } = renderAuth('/forgot-password')
   await user.type(screen.getByRole('textbox', { name: 'Email' }), email)
   await user.click(screen.getByRole('button', { name: 'Send reset link' }))

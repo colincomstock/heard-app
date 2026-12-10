@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { ArrowRight, LoaderCircle, Mail } from 'lucide-react';
 import { signupConfirmationPath } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabaseClient';
 import styles from './Auth.module.css';
 
 const cooldownMs = 60_000;
+const addressSpecificErrors = new Set(['user_not_found', 'user_already_exists', 'over_email_send_rate_limit']);
 
 const emailActions = {
     confirmation: {
@@ -60,7 +60,7 @@ export default function AuthEmailForm({ type, initialEmail, signupEmailSent = fa
                 setError('Too many requests. Wait a minute before trying again.');
                 return;
             }
-            if (isAuthRetryableFetchError(error) || error?.code === 'request_timeout') throw error;
+            if (error && !addressSpecificErrors.has(error.code ?? '')) throw error;
 
             // Address-specific responses use the same message and cooldown as a successful request.
             setCooldownUntil(Date.now() + cooldownMs);

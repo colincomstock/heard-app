@@ -46,6 +46,25 @@ function submitProfile(body: unknown) {
   }, bindings)
 }
 
+test.each([
+  { origin: 'http://localhost:5173', vars: { HEARD_LOCAL_DEV: 'true' }, allowed: true },
+  { origin: 'https://heard.example.invalid', vars: { CORS_ALLOWED_ORIGINS: 'https://heard.example.invalid' }, allowed: true },
+  { origin: 'https://other.example.invalid', vars: { CORS_ALLOWED_ORIGINS: 'https://heard.example.invalid' }, allowed: false },
+])('handles the profile preflight from $origin', async ({ origin, vars, allowed }) => {
+  const response = await app.request(profilePath, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: origin,
+      'Access-Control-Request-Method': 'GET',
+      'Access-Control-Request-Headers': 'authorization',
+    },
+  }, { ...bindings, ...vars })
+
+  expect(response.status).toBe(204)
+  expect(response.headers.get('Access-Control-Allow-Origin')).toBe(allowed ? origin : null)
+  expect(response.headers.get('Access-Control-Allow-Headers')).toContain('Authorization')
+})
+
 test.each(['GET', 'POST', 'PATCH'])('%s /me/profile requires an authenticated session', async (method) => {
   const fetchMock = mockSupabase()
   const response = await app.request(profilePath, { method }, bindings)
