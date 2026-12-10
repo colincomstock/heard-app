@@ -1,6 +1,7 @@
 import styles from './Auth.module.css';
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { isAuthError } from '@supabase/supabase-js';
 import { useAuth } from "../../context/useAuth";
 import { useAppChrome } from '@/context/useAppChrome';
 import { ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
@@ -15,6 +16,7 @@ export default function SignIn() {
     const [loading, setLoading] = useState<boolean>(false);
     const [isProviderRedirecting, setIsProviderRedirecting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
     const [passwordVisible, setPasswordVisible] = useState(false);
 
     const { signInUser } = useAuth();
@@ -42,11 +44,16 @@ export default function SignIn() {
         e.preventDefault();
         if (loading || isProviderRedirecting) return;
         setError(null);
+        setUnconfirmedEmail(null);
         setLoading(true);
         try {
-            const result = await signInUser(email.trim(), password);
+            const address = email.trim();
+            const result = await signInUser(address, password);
             if (result.success) {
                 navigate('/'); // Redirect to queue page after successful signin
+            } else if (isAuthError(result.error) && result.error.code === 'email_not_confirmed') {
+                setError('Confirm your email before signing in.');
+                setUnconfirmedEmail(address);
             } else {
                 setError('We couldn\'t sign you in. Check your email and password and try again.');
             }
@@ -70,7 +77,7 @@ export default function SignIn() {
                     <h1>Welcome back.</h1>
                     {state?.passwordUpdated === true
                         ? <p role="status">Password updated. Sign in with your new password.</p>
-                        : <p>We mised you.</p>}
+                        : <p>We missed you.</p>}
                 </header>
                 <form className={styles.form} onSubmit={handleSignIn} aria-busy={loading}>
                     <div className={styles.field}>
@@ -114,6 +121,11 @@ export default function SignIn() {
                             <CircleAlert size={18} aria-hidden="true" />
                             <span>{error}</span>
                         </p>
+                    )}
+                    {unconfirmedEmail && unconfirmedEmail === email.trim() && (
+                        <Link className={styles.authTextLink} to="/resend-confirmation" state={{ email: unconfirmedEmail }}>
+                            Resend confirmation email
+                        </Link>
                     )}
                     <button className={styles.submitButton} type="submit" disabled={loading || isProviderRedirecting}>
                         <span>{loading ? 'Signing in...' : 'Sign in'}</span>

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { AuthContext, oauthCallbackPath, type AuthResult, type SignInProvider } from "./AuthContext";
+import { AuthContext, oauthCallbackPath, signupConfirmationPath, type AuthResult, type SignInProvider } from "./AuthContext";
 import { supabase } from "../lib/supabaseClient";
 import type { Session, AuthResponse } from "@supabase/supabase-js";
 
@@ -15,7 +15,7 @@ export const AuthContextProvider = ({ children }: AuthProviderProps) => {
         const { data, error } = await supabase.auth.signUp({
             email: email,
             password: password,
-            options: { emailRedirectTo: new URL('/', window.location.origin).href },
+            options: { emailRedirectTo: new URL(signupConfirmationPath, window.location.origin).href },
         });
 
         if (error) {

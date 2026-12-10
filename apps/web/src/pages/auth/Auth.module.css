@@ -536,7 +536,8 @@
 	gap: 0;
 }
 
-.authFooter a {
+.authFooter a,
+.authTextLink {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.375rem;
@@ -545,7 +546,8 @@
 	color: #d0ebdd;
 }
 
-.authFooter a:hover {
+.authFooter a:hover,
+.authTextLink:hover {
 	text-decoration: underline;
 	text-underline-offset: 4px;
 }
@@ -570,6 +572,7 @@
 .backButton:focus-visible,
 .submitButton:focus-visible,
 .providerButton:focus-visible,
+.authTextLink:focus-visible,
 .authFooter a:focus-visible {
 	outline: 2px solid #b8e4cd;
 	outline-offset: 4px;

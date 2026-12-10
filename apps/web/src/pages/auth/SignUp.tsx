@@ -8,6 +8,7 @@ import { ArrowLeft, ArrowRight, CircleAlert, Eye, EyeOff, LoaderCircle, LockKeyh
 import queueIcon from '../../assets/queue-icon-4.png';
 import AuthBackground from './AuthBackground';
 import ProviderSignIn from './ProviderSignIn';
+import AuthEmailForm from './AuthEmailForm';
 
 const passwordMismatch = 'Passwords must match.';
 
@@ -112,10 +113,13 @@ export default function SignUp() {
                     <span>heard</span>
                 </div>
                 {step === 'confirmation' && (
-                    <header className={styles.intro}>
-                        <h1>Check your email</h1>
-                        <p role="status">Open the confirmation link sent to <strong>{email}</strong> to finish signing up.</p>
-                    </header>
+                    <>
+                        <header className={styles.intro}>
+                            <h1>Check your email</h1>
+                            <p role="status">Open the confirmation link sent to <strong>{email}</strong> to finish signing up.</p>
+                        </header>
+                        <AuthEmailForm type="confirmation" initialEmail={email} signupEmailSent />
+                    </>
                 )}
                 {step === 'email' && (
                     <>

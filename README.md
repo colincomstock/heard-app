@@ -134,6 +134,14 @@ A profile includes user identity, profile metadata, follower/following counts, p
 
 Profiles are important to the trust model of Heard. A user should be able to look at someone's posts, genres, and taste patterns to quickly determine if that user aligns with their interests before adding them to their network.
 
+## Accounts and onboarding
+
+People can create a Heard account with email and password or continue with Google. New members choose a unique handle and display name, then get the option to add a bio and profile photo before opening Queue. Returning members go straight to Queue.
+
+Email sign-up includes address confirmation and a way to resend the confirmation link. Password recovery lets members regain access to their existing profile. The account emails use the dark teal and mint styling from Heard’s sign-in screen.
+
+Apple sign-in uses the same onboarding flow and is awaiting provider configuration and live testing.
+
 ## <img width="20" height="20" alt="queue-icon-4" src="https://github.com/user-attachments/assets/0850780b-6710-4293-9440-e8ef2c359de6" /> &nbsp;Supabase Database
 
 Heard uses Supabase as the primary application database and authentication provider. The ERD is pictured below:
@@ -261,74 +269,4 @@ The shared types package keeps app-level contracts consistent between the fronte
 - Built a global audio preview system with a single audio instance, active post ownership, playback progress, mute state, and play/pause controls
 - Used IntersectionObserver to auto-play and pause previews as queue posts enter and leave view
 - Derived post visual styling from Apple Music artwork metadata and genre colors
-- Added linting and typechecking across frontend and backend workspaces
-
-## Quality Checks
-The project includes linting, typechecking, and production build checks.
-```text
-npm run build:web
-npm run lint:web
-npm run typecheck:web
-npm run lint:api
-npm run typecheck:api
-```
-A root-level check script can be used to run the main validation suite:
-```text
-npm run check
-```
-
-## Local Development
-Heard is not packaged as a plug-and-play open-source app. Running the full project locally requires Supabase configuration, Cloudflare Worker bindings, Apple Music credentials, and Spotify credentials. This is intended to be an public repo to display progress, but will be accessible through the app I will launch, and through the web after.
-
-Basic setup:
-```text
-npm install
-npm run dev:web
-npm run dev:api
-```
-
-Required environment values include:
-```text
-VITE_API_URL
-VITE_SUPABASE_URL
-VITE_SUPABASE_ANON_KEY
-APPLE_MUSIC_TEAM_ID
-APPLE_MUSIC_KEY_ID
-APPLE_MUSIC_PRIVATE_KEY
-SPOTIFY_CLIENT_ID
-SPOTIFY_CLIENT_SECRET
-```
-
-### Google and Apple sign-in
-
-In Supabase **Authentication → URL Configuration**, set the Site URL to the production web origin. Add the exact Heard `/auth/callback` URL for each web environment you use, such as `http://localhost:5173/auth/callback` for local Vite development. Keep the existing `/` redirect URLs for email confirmation. Configure your web host to serve the React app on direct requests to `/auth/callback`.
-
-- For Google, create a Web application OAuth client in Google Auth Platform. Enter Heard's web origin under **Authorized JavaScript origins** and the callback URL shown by Supabase under **Authorized redirect URIs**. The Supabase callback normally ends in `/auth/v1/callback`. Save the client ID and secret in the Supabase Google provider settings. [Supabase Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
-- For Apple, associate a Services ID with the eligible app's primary App ID, then register the Supabase auth hostname and `/auth/v1/callback` URL in Apple Developer. Save the Services ID and the signed client secret in the Supabase Apple provider settings. Store the signing key securely and rotate the client secret before its six-month expiry. [Supabase Apple setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-apple)
-
-Set `VITE_GOOGLE_SIGN_IN_ENABLED=true` and `VITE_APPLE_SIGN_IN_ENABLED=true` independently when building the web app. Each button is hidden by default. Enable a provider in a test environment first and complete a real sign-in before enabling it in production. Store the provider secrets in Supabase Auth.
-
-### Password reset
-
-In Supabase **Authentication → URL Configuration**, add Heard's exact `/reset-password` URL for each environment, such as `http://localhost:5173/reset-password`. For phone testing on a development project, set the Site URL to the desktop's LAN web origin, such as `http://192.168.1.10:5173`. Configure the web host to serve the React app on direct requests to `/reset-password` and `/forgot-password`.
-
-In **Authentication → Email Templates → Reset Password**, use this template so the link opens Heard and can be used after the user submits the new password:
-
-```html
-<h2>Reset your Heard password</h2>
-<p>Use this link to choose a new password for your Heard account.</p>
-<p><a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}">Reset password</a></p>
-<p>If you didn’t request a password reset, you can ignore this email.</p>
-```
-
-After saving the template, request a fresh email. The new link opens Heard directly and has a `token_hash` fragment. A link that starts with the Supabase `/auth/v1/verify` endpoint uses the default template and needs to be replaced by a fresh request after setup.
-
-For development, request a reset for an existing email/password account whose address is also on the Supabase project team if you're using the built-in email service. Configure custom SMTP and disable email link tracking before public rollout. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates) · [Supabase SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp)
-
-### Profile photo uploads
-
-Set `CORS_ALLOWED_ORIGINS` on the deployed API to a comma-separated list of web app origins, including the port when applicable. Set `AVATAR_PUBLIC_BASE_URL` to the deployed Worker's HTTPS origin. To try uploads with test accounts, set `AVATAR_UPLOAD_MODE=allowlist` and set `AVATAR_UPLOAD_USER_IDS` to their comma-separated Supabase user IDs. The `authenticated` mode allows any signed-in user to upload. Leaving the mode unset disables uploads.
-
-The local web app can point to the deployed API during testing. Set `VITE_AVATAR_UPLOADS_ENABLED=true` when building a hosted web app with the photo picker enabled. On **Continue**, `PUT /me/avatar` replaces the signed-in user's R2 image and saves its public URL to `profile.pfp_url`. The Worker serves the image from `/avatars/:filename`.
-
-For fully local persistence tests, use a local Supabase database and set `AVATAR_PUBLIC_BASE_URL` to the local Worker origin in `apps/api/.dev.vars` with the upload mode and test user ID. Leave `HEARD_LOCAL_DEV` unset on deployed Workers.
+- Added linting and type checking across both workspaces, with automated coverage for account creation, password recovery, onboarding, and API routes

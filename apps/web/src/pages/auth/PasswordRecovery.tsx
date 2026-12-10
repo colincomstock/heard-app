@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { isAuthError, isAuthRetryableFetchError, isAuthSessionMissingError } from '@supabase/supabase-js';
-import { ArrowRight, CircleAlert, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
+import { isAuthError, isAuthSessionMissingError } from '@supabase/supabase-js';
+import { ArrowRight, CircleAlert, LoaderCircle, LockKeyhole } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import queueIcon from '@/assets/queue-icon-4.png';
-import { createPasswordRecoveryClient, supabase } from '@/lib/supabaseClient';
+import { createPasswordRecoveryClient } from '@/lib/supabaseClient';
 import AuthBackground from './AuthBackground';
+import AuthEmailForm from './AuthEmailForm';
 import styles from './Auth.module.css';
 
 export function PasswordRecoveryRedirect({ children }: { children: ReactNode }) {
@@ -34,7 +35,7 @@ function RecoveryPage({ title, description, children }: { title: string; descrip
                 </div>
                 <header className={styles.intro}>
                     <h1>{title}</h1>
-                    <p>{description}</p>
+                    {description && <p>{description}</p>}
                 </header>
                 {children}
             </div>
@@ -47,63 +48,26 @@ function RecoveryPage({ title, description, children }: { title: string; descrip
 
 export function ForgotPassword() {
     const { state } = useLocation();
-    const [email, setEmail] = useState(typeof state?.email === 'string' ? state.email : '');
-    const [isSending, setIsSending] = useState(false);
     const [isSent, setIsSent] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-
-    async function requestReset(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        if (isSending) return;
-        setError(null);
-        setIsSending(true);
-
-        try {
-            const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-                redirectTo: new URL('/reset-password', window.location.origin).href,
-            });
-
-            // Address-specific responses use the same confirmation as a successful request.
-            if (isAuthRetryableFetchError(error) || error?.code === 'request_timeout' || error?.code === 'over_request_rate_limit') {
-                throw error;
-            }
-            setIsSent(true);
-        } catch {
-            setError('We couldn’t request a reset link right now. Please try again in a moment.');
-        } finally {
-            setIsSending(false);
-        }
-    }
-
-    if (isSent) {
-        return (
-            <RecoveryPage
-                title="Check your email"
-                description={<span role="status">If an account exists for that address, you’ll receive a password reset link.</span>}
-            />
-        );
-    }
+    const email = typeof state?.email === 'string' ? state.email : '';
 
     return (
-        <RecoveryPage title="Forgot your password?" description="Enter your email to request a password reset link.">
-            <form className={styles.form} onSubmit={requestReset} aria-busy={isSending}>
-                <div className={styles.field}>
-                    <label htmlFor="recovery-email">Email</label>
-                    <div className={styles.inputShell}>
-                        <Mail size={18} aria-hidden="true" />
-                        <input
-                            type="email" id="recovery-email" name="email" autoComplete="email"
-                            autoCapitalize="none" spellCheck={false} placeholder="you@example.com"
-                            value={email} onChange={(event) => setEmail(event.target.value)} readOnly={isSending} required
-                        />
-                    </div>
-                </div>
-                {error && <p className={styles.error} role="alert">{error}</p>}
-                <button className={styles.submitButton} type="submit" disabled={isSending}>
-                    <span>{isSending ? 'Sending…' : 'Send reset link'}</span>
-                    {isSending ? <LoaderCircle className={styles.spinner} size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
-                </button>
-            </form>
+        <RecoveryPage
+            title={isSent ? 'Check your email' : 'Forgot your password?'}
+            description={isSent ? null : 'Enter your email to request a password reset link.'}
+        >
+            <AuthEmailForm type="reset" initialEmail={email} onSent={() => setIsSent(true)} />
+        </RecoveryPage>
+    );
+}
+
+export function ResendConfirmation() {
+    const { state } = useLocation();
+    const email = typeof state?.email === 'string' ? state.email : '';
+
+    return (
+        <RecoveryPage title="Confirm your email" description="Request another link to finish signing up.">
+            <AuthEmailForm type="confirmation" initialEmail={email} />
         </RecoveryPage>
     );
 }

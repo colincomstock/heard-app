@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AuthApiError, type AuthChangeEvent, type Session } from '@supabase/supabase-js'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
@@ -10,7 +10,10 @@ import { router as appRouter } from './router'
 
 const auth = vi.hoisted(() => ({
   signUp: vi.fn(),
+  signInWithPassword: vi.fn(),
   signInWithOAuth: vi.fn(),
+  resend: vi.fn(),
+  signOut: vi.fn(),
   resetPasswordForEmail: vi.fn(),
   getSession: vi.fn(),
   onAuthStateChange: vi.fn<(
@@ -57,6 +60,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
@@ -296,6 +300,137 @@ test('offers a retry when the password reset request fails to reach Supabase', a
   expect(await screen.findByRole('alert')).toHaveTextContent('Please try again')
   await user.click(screen.getByRole('button', { name: 'Send reset link' }))
   expect(await screen.findByRole('status')).toHaveTextContent('If an account exists for that address')
+})
+
+test('lets the signup confirmation screen resend after the initial cooldown', async () => {
+  const signUpResponse = { data: { user: session.user, session: null }, error: null }
+  auth.signUp.mockResolvedValue(signUpResponse)
+  auth.resend.mockResolvedValue({ error: null })
+  const { user } = renderAuth()
+  await enterEmail(user)
+  await user.type(screen.getByLabelText('Password', { exact: true }), password)
+  await user.type(screen.getByLabelText('Confirm password'), password)
+
+  vi.useFakeTimers()
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create account' })) })
+  const resend = screen.getByRole('button', { name: 'Resend confirmation email' })
+  expect(resend).toBeDisabled()
+  expect(auth.resend).not.toHaveBeenCalled()
+
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+  expect(resend).toBeEnabled()
+  await act(async () => { fireEvent.click(resend) })
+
+  expect(auth.resend).toHaveBeenCalledExactlyOnceWith({
+    type: 'signup', email, options: { emailRedirectTo: `${window.location.origin}/` },
+  })
+  expect(resend).toBeDisabled()
+})
+
+test.each([
+  { code: 'email_not_confirmed', canResend: true },
+  { code: 'invalid_credentials', canResend: false },
+])('handles password sign-in errors with code $code', async ({ code, canResend }) => {
+  auth.signInWithPassword.mockResolvedValue({ error: new AuthApiError('Sign in failed', 400, code) })
+  const logError = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const { user } = renderAuth('/signin')
+    await user.type(screen.getByRole('textbox', { name: 'Email' }), email)
+    await user.type(screen.getByLabelText('Password', { exact: true }), password)
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    if (canResend) {
+      expect(await screen.findByRole('alert')).toHaveTextContent('Confirm your email before signing in.')
+      await user.click(screen.getByRole('link', { name: 'Resend confirmation email' }))
+      expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue(email)
+      expect(screen.getByRole('button', { name: 'Resend confirmation email' })).toBeEnabled()
+    } else {
+      expect(await screen.findByRole('alert')).toHaveTextContent('Check your email and password')
+      expect(screen.queryByRole('link', { name: 'Resend confirmation email' })).not.toBeInTheDocument()
+    }
+  } finally {
+    logError.mockRestore()
+  }
+})
+
+test.each([
+  { error: null },
+  { error: new AuthApiError('User not found', 404, 'user_not_found') },
+  { error: new AuthApiError('Already confirmed', 422, 'user_already_exists') },
+])('shows the same resend confirmation for $error', async ({ error }) => {
+  auth.resend.mockResolvedValue({ error })
+  const { user } = renderAuth('/resend-confirmation')
+  await user.type(screen.getByRole('textbox', { name: 'Email' }), email)
+  await user.click(screen.getByRole('button', { name: 'Resend confirmation email' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('If there’s an account waiting for confirmation')
+  expect(screen.getByRole('button', { name: 'Resend confirmation email' })).toBeDisabled()
+})
+
+test.each([
+  { path: '/forgot-password', sendLabel: 'Send reset link', nextLabel: 'Send another reset link', request: auth.resetPasswordForEmail },
+  { path: '/resend-confirmation', sendLabel: 'Resend confirmation email', nextLabel: 'Resend confirmation email', request: auth.resend },
+])('prevents duplicate requests and allows another after a minute on $path', async ({ path, sendLabel, nextLabel, request }) => {
+  let sendResponse!: (response: { error: null }) => void
+  request.mockReturnValueOnce(new Promise((resolve) => { sendResponse = resolve })).mockResolvedValue({ error: null })
+  const { user } = renderAuth(path)
+  await user.type(screen.getByRole('textbox', { name: 'Email' }), email)
+
+  vi.useFakeTimers()
+  const button = screen.getByRole('button', { name: sendLabel })
+  fireEvent.click(button)
+  expect(button).toBeDisabled()
+  fireEvent.click(button)
+  expect(request).toHaveBeenCalledOnce()
+
+  await act(async () => sendResponse({ error: null }))
+  const next = screen.getByRole('button', { name: nextLabel })
+  await act(async () => { await vi.advanceTimersByTimeAsync(59_999) })
+  expect(next).toBeDisabled()
+  await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+  expect(next).toBeEnabled()
+  await act(async () => { fireEvent.click(next) })
+  expect(request).toHaveBeenCalledTimes(2)
+})
+
+test('reports IP throttling with an email retry message', async () => {
+  auth.resetPasswordForEmail.mockResolvedValue({ error: new AuthApiError('IP cooldown', 429, 'over_request_rate_limit') })
+  const { user } = renderAuth('/forgot-password')
+  await user.type(screen.getByRole('textbox', { name: 'Email' }), email)
+  await user.click(screen.getByRole('button', { name: 'Send reset link' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Wait a minute before trying again.')
+  expect(screen.getByRole('button', { name: 'Send reset link' })).toBeDisabled()
+})
+
+test('stays on the profile if sign-out fails and replaces the route after a successful retry', async () => {
+  auth.getSession.mockResolvedValue({ data: { session } })
+  vi.mocked(fetch).mockImplementation(async () => Response.json({ profile: { id: session.user.id }, posts: [] }))
+  auth.signOut.mockResolvedValueOnce({ error: new AuthApiError('Unavailable', 503, 'unexpected_failure') })
+  const logError = vi.spyOn(console, 'error').mockImplementation(() => {})
+  let finishSignOut!: (response: { error: null }) => void
+  auth.signOut.mockReturnValueOnce(new Promise((resolve) => { finishSignOut = resolve }))
+  try {
+    const { router, user } = renderAuth('/profile')
+    const signOut = await screen.findByRole('button', { name: 'Sign out' })
+    await user.click(signOut)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t sign you out.')
+    expect(router.state.location.pathname).toBe('/profile')
+    expect(signOut).toBeEnabled()
+
+    await user.click(signOut)
+    const pending = screen.getByRole('button', { name: 'Signing out…' })
+    expect(pending).toBeDisabled()
+    await user.click(pending)
+    expect(auth.signOut.mock.calls).toEqual([[], []])
+
+    await act(async () => finishSignOut({ error: null }))
+    expect(await screen.findByRole('heading', { name: 'Welcome back.' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/signin')
+    expect(router.state.historyAction).toBe('REPLACE')
+  } finally {
+    logError.mockRestore()
+  }
 })
 
 const resetLink = '/reset-password#token_hash=test-recovery-token'
