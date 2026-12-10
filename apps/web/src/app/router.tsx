@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom';
 import App from './AppShell';
 import QueueFeed from '../pages/queue/QueueFeed';
 import Profile from '../pages/profile/Profile';
+import PostDetails from '../pages/PostDetails';
 import SignIn from '../pages/auth/SignIn';
 import SignUp from '../pages/auth/SignUp';
 import PrivateRoute, { profileDetailsPath, profileSetupPath } from './PrivateRoute';
@@ -44,7 +45,13 @@ export const router = createBrowserRouter([
                     { index: true, element: <QueueFeed />, handle: { title: 'queue' } },
                     { path: '/discover', element: <div>Discover Page</div>, handle: { title: 'discover' } },
                     { path: '/saved', element: <Saved />, handle: { title: 'saved' } },
-                    { path: '/profile', element: <Profile />, handle: { title: 'profile' } },
+                    {
+                        path: '/profile',
+                        element: <Profile />,
+                        handle: { title: 'profile' },
+                        children: [{ path: 'post/:postId', element: null }],
+                    },
+                    { path: '/post/:postId', element: <PostDetails />, handle: { title: 'post' } },
                 ],
             },
         ],

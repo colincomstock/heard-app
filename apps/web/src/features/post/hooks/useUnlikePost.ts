@@ -2,16 +2,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { unlikePost } from "../../../lib/api/post";
 import { useAuth } from '@/context/useAuth';
 
-type UseUnlikePostOptions = {
-    onRollback?: () => void;
-};
+import { refreshPostQueries } from './refreshPostQueries';
 
-export function useUnlikePost(postId: string, options?: UseUnlikePostOptions) {
+export function useUnlikePost(postId: string) {
     const { accessToken, userId } = useAuth();
     const queryClient = useQueryClient();
-
-    // Mutation currently invalidates queries to refresh the post and user data after unliking a post.
-    // In the future, should write to the cache directly to avoid unnecessary network requests and improve performance.
 
     return useMutation({
         mutationFn: () => {
@@ -21,14 +16,9 @@ export function useUnlikePost(postId: string, options?: UseUnlikePostOptions) {
 
             return unlikePost(accessToken, postId);
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['queue', userId] });
-            queryClient.invalidateQueries({ queryKey: ['me', userId] });
-            queryClient.invalidateQueries({ queryKey: ['liked', userId] });
-        },
+        onSuccess: () => refreshPostQueries(queryClient, postId, userId),
         onError: (error) => {
             console.error("Error unliking post:", error);
-            options?.onRollback?.();
         }
     });
 }

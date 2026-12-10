@@ -18,7 +18,6 @@ export function useGetLiked() {
             });
         },
         getNextPageParam: (lastPage) => lastPage.nextCursor,
-        placeholderData: (previousData) => previousData,
         enabled: !!accessToken && !!userId,
     });
 }

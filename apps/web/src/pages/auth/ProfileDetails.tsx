@@ -7,6 +7,7 @@ import { onboardingProfileQueryKey } from '@/hooks/useOnboardingProfile';
 import { saveProfileAvatar, saveProfileBio } from '@/lib/api/me';
 import AuthBackground from './AuthBackground';
 import styles from './Auth.module.css';
+import { pendingPostLink } from '@/lib/pendingPostLink';
 
 const AvatarPicker = lazy(() => import('./AvatarPicker'));
 
@@ -19,12 +20,13 @@ export default function ProfileDetails() {
     const [editingPhoto, setEditingPhoto] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const destination = pendingPostLink() ?? '/';
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!accessToken || !userId || saving || editingPhoto) return;
         if (!bio.trim() && !photo) {
-            navigate('/', { replace: true });
+            navigate(destination, { replace: true });
             return;
         }
 
@@ -39,7 +41,7 @@ export default function ProfileDetails() {
             if (photo) {
                 queryClient.setQueryData(queryKey, await saveProfileAvatar(accessToken, photo));
             }
-            navigate('/', { replace: true });
+            navigate(destination, { replace: true });
         } catch (error) {
             setError(error instanceof Error ? error.message : 'Could not save your profile details.');
         } finally {
@@ -74,7 +76,7 @@ export default function ProfileDetails() {
                     </button>
                     {saving
                         ? <button className={styles.backButton} type="button" disabled>Skip</button>
-                        : <Link to="/" replace className={styles.backButton}>Skip</Link>}
+                        : <Link to={destination} replace className={styles.backButton}>Skip</Link>}
                 </form>
             </div>
         </main>

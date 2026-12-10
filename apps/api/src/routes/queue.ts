@@ -1,23 +1,16 @@
 import { Hono } from "hono";
-import { createSupabaseClient } from "../lib/supabase";
 import type { Bindings, AuthVariables } from "../types/bindings";
-import keysToCamelCase from "../lib/case";
 import getQueue from "../services/getQueue";
 
 export const QueueRoute = new Hono<{ Bindings: Bindings, Variables: AuthVariables }>();
 
 QueueRoute.get("/", async (c) => {
     try {
-        const userId = c.get('userId');
-        const supabase = createSupabaseClient(c.env);
+        const { supabase, userId } = c.var;
 
         const posts = await getQueue({ supabase, userId });
 
-        return c.json(
-            keysToCamelCase({
-                posts,
-            })
-        );
+        return c.json({ posts });
     } catch (error) {
         console.error("Error fetching queue posts:", error);
         return c.json(

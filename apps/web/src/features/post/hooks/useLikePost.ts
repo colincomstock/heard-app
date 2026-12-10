@@ -2,16 +2,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { likePost } from "../../../lib/api/post";
 import { useAuth } from '@/context/useAuth';
 
-type UseLikePostOptions = {
-    onRollback?: () => void;
-};
+import { refreshPostQueries } from './refreshPostQueries';
 
-export function useLikePost(postId: string, options?: UseLikePostOptions) {
+export function useLikePost(postId: string) {
     const { accessToken, userId } = useAuth();
     const queryClient = useQueryClient();
-
-    // Mutation currently invalidates queries to refresh the post and user data after liking a post.
-    // In the future, should write to the cache directly to avoid unnecessary network requests and improve performance.
 
     return useMutation({
         mutationFn: () => {
@@ -21,14 +16,9 @@ export function useLikePost(postId: string, options?: UseLikePostOptions) {
 
             return likePost(accessToken, postId);
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['queue', userId] });
-            queryClient.invalidateQueries({ queryKey: ['me', userId] });
-            queryClient.invalidateQueries({ queryKey: ['liked', userId] });
-        },
+        onSuccess: () => refreshPostQueries(queryClient, postId, userId),
         onError: (error) => {
             console.error("Error liking post:", error);
-            options?.onRollback?.();
         }
     });
 }

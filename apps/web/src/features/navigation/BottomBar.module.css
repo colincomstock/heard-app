@@ -1,9 +1,9 @@
 .bottomBar {
   position: fixed;
-  bottom: -1px;
+  bottom: 0;
   left: 0;
   right: 0;
-  height: 4rem;
+  height: var(--bottom-bar-height);
   background: rgba(0, 0, 0, 0.644);
   z-index: 100;
   display: flex;

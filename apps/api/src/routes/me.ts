@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { createSupabaseClient } from "../lib/supabase";
 import type { Bindings, AuthVariables } from "../types/bindings";
 import keysToCamelCase from "../lib/case";
 import getUserLikedPosts from "../services/getUserLikedPosts";
@@ -75,16 +74,11 @@ MeRoute.post('/profile', async (c) => {
 // Endpoint to fetch the authenticated user's profile and posts
 MeRoute.get("/", async (c) => {
     try {    
-        const userId = c.get('userId');
-        const supabase = createSupabaseClient(c.env);
+        const { supabase, userId } = c.var;
 
         const { profile, posts } = await getMe({ supabase, userId });
 
-        return c.json(
-            keysToCamelCase({
-                profile, posts
-            })
-        );
+        return c.json({ profile: keysToCamelCase(profile), posts });
     } catch (error) {
         console.error("Error fetching user profile and posts:", error);
         return c.json(
@@ -99,8 +93,7 @@ MeRoute.get("/", async (c) => {
 // Endpoint to fetch the liked posts of the authenticated user
 MeRoute.get("/liked", async (c) => {
     try {    
-        const userId = c.get('userId');
-        const supabase = createSupabaseClient(c.env);
+        const { supabase, userId } = c.var;
 
         const limit = validatePageSize(c.req.query('limit'), {
             defaultSize: 10,

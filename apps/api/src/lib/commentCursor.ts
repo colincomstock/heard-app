@@ -4,6 +4,9 @@ export type CommentCursor = {
     id: string;
 };
 
+const timestampPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+const commentIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 // Functions to parse and serialize comment cursors for pagination
 export function parseCommentCursor(rawCursor: string): CommentCursor | null {
     try {
@@ -20,9 +23,10 @@ export function parseCommentCursor(rawCursor: string): CommentCursor | null {
             !Number.isInteger(cursor.likeCount) ||
             cursor.likeCount < 0 ||
             typeof cursor.createdAt !== 'string' ||
+            !timestampPattern.test(cursor.createdAt) ||
             Number.isNaN(Date.parse(cursor.createdAt)) ||
             typeof cursor.id !== 'string' ||
-            cursor.id.length === 0
+            !commentIdPattern.test(cursor.id)
         ) {
             return null;
         }

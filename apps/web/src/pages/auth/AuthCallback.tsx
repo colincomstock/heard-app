@@ -2,6 +2,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/context/useAuth';
 import styles from './Auth.module.css';
+import { pendingPostLink } from '@/lib/pendingPostLink';
 
 export default function AuthCallback({ type }: { type: 'oauth' | 'signup-confirmation' }) {
     const { isAuthLoading, isAuthenticated } = useAuth();
@@ -33,5 +34,5 @@ export default function AuthCallback({ type }: { type: 'oauth' | 'signup-confirm
         return <Navigate to="/signin" replace state={{ providerSignInFailed: true }} />;
     }
 
-    return <Navigate to="/" replace />;
+    return <Navigate to={pendingPostLink() ?? '/'} replace />;
 }

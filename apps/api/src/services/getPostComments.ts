@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../types/database.types';
 import { firstOrNull } from '../lib/relations';
+import { viewerPostVisibility } from './viewerPosts';
 import type { CommentCursor } from '../lib/commentCursor';
 
 type GetPostCommentsArgs = {
@@ -27,6 +28,7 @@ export default async function getPostComments({
             created_at,
             updated_at,
             user_id,
+            post!inner(id),
             profile:profile!post_comment_user_id_fkey (
                 id,
                 handle,
@@ -35,6 +37,7 @@ export default async function getPostComments({
             )
         `)
         .eq('post_id', postId)
+        .eq('post.visibility', viewerPostVisibility)
         .order('like_count', { ascending: false })
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })

@@ -28,7 +28,7 @@ export default function AppHeader({ header }: AppHeaderProps) {
     const rightActions = header.right ?? [];
 
     return (
-        <div className={styles.header}>
+        <header className={styles.header}>
             {header.left && <div className={`${styles.leftSlot} ${styles.glassBlur}`}>
                 <HeaderButton action={header.left} />
             </div>}
@@ -44,6 +44,6 @@ export default function AppHeader({ header }: AppHeaderProps) {
                     ))}
                 </div>
             </div>
-        </div>
+        </header>
     );
 };

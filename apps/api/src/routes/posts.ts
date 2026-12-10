@@ -11,12 +11,15 @@ import getPostComments from "../services/getPostComments";
 import validatePageSize from "../lib/validatePageSize";
 import keysToCamelCase from "../lib/case";
 import { parseCommentCursor, serializeCommentCursor } from "../lib/commentCursor";
+import { formatViewerPost, getLikedPostIds, selectViewerPosts, viewerPostVisibility } from "../services/viewerPosts";
 
 
 export const PostsRoute = new Hono<{ 
     Bindings: Bindings, 
     Variables: AuthVariables 
 }>();
+
+const postIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 // Endpoint to create a new post
 PostsRoute.post("/", async (c) => {
@@ -197,16 +200,37 @@ PostsRoute.post("/:postId/add-comment", async (c) => {
     }
 });
 
-// Endpoint to get comments for a post
+PostsRoute.get("/:postId", async (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    const postId = c.req.param('postId');
+    if (!postIdPattern.test(postId)) return c.json({ error: 'Post not found' }, 404);
+
+    const { supabase, userId } = c.var;
+    try {
+        const { data: row, error } = await selectViewerPosts(supabase).eq('id', postId).maybeSingle();
+        if (error) throw error;
+        if (!row) return c.json({ error: 'Post not found' }, 404);
+
+        const liked = await getLikedPostIds(supabase, userId, [row.id]);
+        const post = formatViewerPost(row, liked.has(row.id));
+        if (!post) return c.json({ error: 'Post not found' }, 404);
+        return c.json({ post });
+    } catch (error) {
+        console.error('Error fetching post:', error);
+        return c.json({ error: 'Could not load this post' }, 500);
+    }
+});
+
 PostsRoute.get("/:postId/comments", async (c) => {
+    c.header('Cache-Control', 'private, no-store');
     try {
         const postId = c.req.param("postId");
-        if (!postId) {
-            return c.json({ error: "Missing postId" }, 400);
-        }
-
-        const userId = c.get("userId");
-        const supabase = createSupabaseClient(c.env);
+        if (!postIdPattern.test(postId)) return c.json({ error: 'Post not found' }, 404);
+        const { supabase, userId } = c.var;
+        const { data: post, error } = await supabase.from('post').select('id')
+            .eq('visibility', viewerPostVisibility).eq('id', postId).maybeSingle();
+        if (error) throw error;
+        if (!post) return c.json({ error: 'Post not found' }, 404);
 
         const limit = validatePageSize(c.req.query("limit"), {
             defaultSize: 10,
@@ -214,7 +238,6 @@ PostsRoute.get("/:postId/comments", async (c) => {
         });
 
         const rawCursor = c.req.query("cursor");
-        
         // Parse the comment cursor object for likeCount, createdAt, and id
         const cursor = rawCursor ? parseCommentCursor(rawCursor) : null;
 
@@ -237,7 +260,7 @@ PostsRoute.get("/:postId/comments", async (c) => {
         console.error("Error fetching comments:", error);
         return c.json(
             {
-                error: error instanceof Error ? error.message : "Fetch comments failed",
+                error: "Could not load comments",
             },
             500
         );

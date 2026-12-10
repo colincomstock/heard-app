@@ -13,12 +13,10 @@ type CommentDrawerProps = {
     postId: string;
     commentsOpen: boolean;
     setCommentsOpen: (open: boolean) => void;
-    incrementPostCommentCount: () => void;
-    decrementPostCommentCount: () => void;
 };
 
 
-export default function CommentDrawer({ postId, commentsOpen, setCommentsOpen, incrementPostCommentCount, decrementPostCommentCount }: CommentDrawerProps) {
+export default function CommentDrawer({ postId, commentsOpen, setCommentsOpen }: CommentDrawerProps) {
     
     // State for the comment input
     const [comment, setComment] = useState('');
@@ -41,13 +39,9 @@ export default function CommentDrawer({ postId, commentsOpen, setCommentsOpen, i
             return;
         }
 
-        incrementPostCommentCount();
         addCommentMutation.mutate(body, {
             onSuccess: () => {
                 setComment('');
-            },
-            onError: () => {
-                decrementPostCommentCount();
             },
         });
     };
@@ -58,12 +52,13 @@ export default function CommentDrawer({ postId, commentsOpen, setCommentsOpen, i
         isError,
         hasNextPage,
         fetchNextPage,
+        isFetching,
         isFetchingNextPage,
         isFetchNextPageError,
         refetch,
     } = usePostComments(postId, commentsOpen);
 
-    const comments = data?.pages.flatMap(page => page.comments) ?? [];
+    const comments = [...new Map(data?.pages.flatMap(page => page.comments.map(item => [item.id, item] as const))).values()];
 
     const commentsListRef = useRef<HTMLDivElement>(null);
     const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -77,15 +72,16 @@ export default function CommentDrawer({ postId, commentsOpen, setCommentsOpen, i
             !root ||
             !target ||
             !hasNextPage ||
-            isFetchingNextPage
+            isFetching ||
+            isFetchNextPageError
         ) {
             return;
         }
 
         const observer = new IntersectionObserver(
             ([entry]) => {
-                if (entry.isIntersecting && hasNextPage && !isFetchingNextPage) {
-                    void fetchNextPage();
+                if (entry.isIntersecting) {
+                    void fetchNextPage({ cancelRefetch: false });
                 }
             },
             {
@@ -98,7 +94,7 @@ export default function CommentDrawer({ postId, commentsOpen, setCommentsOpen, i
         observer.observe(target);
 
         return () => observer.disconnect();
-    }, [commentsOpen, fetchNextPage, hasNextPage, isFetchingNextPage]);
+    }, [commentsOpen, fetchNextPage, hasNextPage, isFetching, isFetchNextPageError]);
 
     const { data: meData } = useMe();
 
@@ -137,7 +133,8 @@ export default function CommentDrawer({ postId, commentsOpen, setCommentsOpen, i
                             <>
                                 {comments.map((comment) => (
                                     <CommentItem 
-                                        comment={comment} 
+                                        postId={postId}
+                                        comment={comment}
                                         key={comment.id} 
                                     />
                                 ))}
@@ -156,7 +153,7 @@ export default function CommentDrawer({ postId, commentsOpen, setCommentsOpen, i
                                     <button 
                                         type="button"
                                         className={styles.commentRetryButton}
-                                        onClick={() => void fetchNextPage()}
+                                        onClick={() => void fetchNextPage({ cancelRefetch: false })}
                                     >
                                         Retry loading more
                                     </button>
@@ -165,6 +162,7 @@ export default function CommentDrawer({ postId, commentsOpen, setCommentsOpen, i
                         )}
                     </div>
                     <div className={styles.commentInputContainer}>
+                        {addCommentMutation.isError && <p role="alert">Could not post your comment. Try again.</p>}
                         <div className={styles.commentDivider}></div>
                         <div className={styles.commentInputArea}>
                             <img src={meData?.profile?.pfpUrl || pfpPlaceholder} alt="User profile picture" className={styles.commentInputPfp} />
@@ -183,10 +181,8 @@ export default function CommentDrawer({ postId, commentsOpen, setCommentsOpen, i
                             />
                             <button 
                                 className={`${comment.trim().length > 0 ? styles.activeBtn : styles.inactiveBtn} ${styles.commentPostBtn} glass-area`} 
-                                disabled={comment.trim().length === 0} 
-                                onClick={async () => {
-                                    handleCommentSubmit();
-                                }}>
+                                disabled={comment.trim().length === 0 || addCommentMutation.isPending}
+                                onClick={handleCommentSubmit}>
                                 post
                             </button>
                         </div>

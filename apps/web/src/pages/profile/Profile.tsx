@@ -1,9 +1,10 @@
 import styles from './Profile.module.css';
-import ProfilePost from '../../features/post/PostCondensed';
+import PostCondensed from '../../features/post/PostCondensed';
+import PostViewer from '@/features/post/PostViewer';
 import ProfileHeader from '../../features/profile/ProfileHeader';
 import { useAuth } from '@/context/useAuth';
-import { useNavigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppChrome } from '@/context/useAppChrome';
 import { Ellipsis } from 'lucide-react';
 import { useMe } from '@/hooks/useMe';
@@ -31,8 +32,13 @@ export default function Profile() {
     const [isSigningOut, setIsSigningOut] = useState(false);
     const [hasSignOutError, setHasSignOutError] = useState(false);
     const navigate = useNavigate();
+    const { state } = useLocation();
+    const fromProfileList = state?.fromProfileList === true;
+    const postId = useMatch('/profile/post/:postId')?.params.postId;
+    const listRef = useRef<HTMLDivElement>(null);
+    const listScrollTop = useRef(0);
 
-    const { data, isPending, isError } = useMe();
+    const { data, isPending, isError, refetch } = useMe();
 
     const { setHeader, resetHeader } = useAppChrome();
 
@@ -82,11 +88,37 @@ export default function Profile() {
 
     const posts = data?.posts ?? [];
     const profile = data?.profile ?? emptyProfile;
+    const selectedPost = posts.find(post => post.id === postId);
+
+    function openPost(id: string) {
+        listScrollTop.current = listRef.current?.scrollTop ?? 0;
+        navigate(`/profile/post/${id}`, { state: { fromProfileList: true } });
+    }
+
+    const closePost = useCallback(() => {
+        if (fromProfileList) navigate(-1);
+        else navigate('/profile', { replace: true });
+    }, [fromProfileList, navigate]);
+
+    const returnFocus = useCallback(() => {
+        if (!listRef.current) return null;
+        listRef.current.scrollTop = listScrollTop.current;
+        return document.getElementById(`open-post-${postId}`) ?? listRef.current;
+    }, [postId]);
 
     return (
-        <div className={styles.profilePage}>
+        <div className={styles.profilePage} ref={listRef} tabIndex={-1}
+            inert={!!selectedPost} aria-hidden={!!selectedPost || undefined}
+        >
             <ProfileHeader {...profile} />
             <div className={styles.profilePostsArea}>
+                {postId && !isPending && !selectedPost && (
+                    <div className={styles.placeholder}>
+                        <p>{isError ? 'Could not load this post.' : 'This post is unavailable on your profile.'}</p>
+                        {isError && <button type="button" onClick={() => void refetch()}>Try again</button>}
+                        <Link to="/profile" replace>Return to Profile</Link>
+                    </div>
+                )}
                 {isPending ? (
                     <div className={styles.placeholder}><Spinner /></div>
                 ) : null}
@@ -99,8 +131,9 @@ export default function Profile() {
                         className="condensedPostWrapper"
                         style={{ '--delay': `${Math.min(index, 6) * 150}ms` } as React.CSSProperties}
                     >
-                        <ProfilePost
+                        <PostCondensed
                             {...post}
+                            onOpen={() => openPost(post.id)}
                         />
                     </div>
                 )) : null}
@@ -119,6 +152,15 @@ export default function Profile() {
                 </button>
                 {hasSignOutError && <p role="alert">Couldn’t sign you out. Please try again.</p>}
             </div>
+            {selectedPost && (
+                <PostViewer
+                    key={selectedPost.id}
+                    posts={posts}
+                    initialPostId={selectedPost.id}
+                    onClose={closePost}
+                    returnFocus={returnFocus}
+                />
+            )}
         </div>
-    )
+    );
 }

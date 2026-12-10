@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { AuthContext, oauthCallbackPath, signupConfirmationPath, type AuthResult, type SignInProvider } from "./AuthContext";
 import { supabase } from "../lib/supabaseClient";
 import type { Session, AuthResponse } from "@supabase/supabase-js";
+import { clearPostLink } from '@/lib/pendingPostLink';
 
 interface AuthProviderProps {
     children: React.ReactNode;
@@ -81,6 +82,7 @@ export const AuthContextProvider = ({ children }: AuthProviderProps) => {
             console.error('Error signing out:', error);
             return { success: false, error };
         }
+            clearPostLink();
         return { success: true };
     };
 

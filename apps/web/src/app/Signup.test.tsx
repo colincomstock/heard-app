@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AppChromeProvider } from '@/context/AppChromeProvider'
 import { AuthContextProvider } from '@/context/AuthProvider'
 import { router as appRouter } from './router'
+import { rememberPostLink } from '@/lib/pendingPostLink'
 
 const auth = vi.hoisted(() => ({
   signUp: vi.fn(),
@@ -48,6 +49,7 @@ const session: Session = {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  sessionStorage.clear()
   vi.stubEnv('VITE_API_URL', 'https://heard-api.example.invalid')
   vi.stubEnv('VITE_GOOGLE_SIGN_IN_ENABLED', '')
   vi.stubEnv('VITE_APPLE_SIGN_IN_ENABLED', '')
@@ -93,6 +95,59 @@ async function submitPasswords(user: ReturnType<typeof userEvent.setup>, confirm
   await user.type(screen.getByLabelText('Confirm password'), confirmation)
   await user.click(screen.getByRole('button', { name: 'Create account' }))
 }
+
+const sharedPostPath = '/post/eb21134a-2e0c-46cf-85b0-c2b332922abd'
+const shareRecipient = { id: session.user.id, handle: 'listener', displayName: 'Listener', pfpUrl: null, bio: null }
+
+function mockSharedPostRequests(hasProfile: boolean) {
+  const request = vi.fn<typeof fetch>(async (input, init) => {
+    const path = new URL(String(input)).pathname
+    if (path === '/me/profile') {
+      return Response.json({ profile: hasProfile || init?.method === 'POST' ? shareRecipient : null })
+    }
+    expect(path).toBe(`/posts/${sharedPostPath.split('/').at(-1)}`)
+    expect(new Headers(init?.headers).get('Authorization')).toBe(`Bearer ${session.access_token}`)
+    return Response.json({ error: 'Post not found' }, { status: 404 })
+  })
+  vi.stubGlobal('fetch', request)
+  return request
+}
+
+test('a signed-out share recipient returns to the post after password sign-in', async () => {
+  const request = mockSharedPostRequests(true)
+  auth.signInWithPassword.mockImplementation(async () => {
+    auth.onAuthStateChange.mock.calls[0][0]('SIGNED_IN', session)
+    return { data: { session, user: session.user }, error: null }
+  })
+  const { router, user } = renderAuth(sharedPostPath)
+  await screen.findByRole('heading', { name: 'Welcome back.' })
+  expect(router.state.location.pathname).toBe('/signin')
+  expect(request).not.toHaveBeenCalled()
+
+  await user.type(screen.getByLabelText('Email'), email)
+  await user.type(screen.getByLabelText('Password'), password)
+  await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+  expect(await screen.findByRole('heading', { name: 'This post is unavailable.' })).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe(sharedPostPath)
+  expect(sessionStorage.length).toBe(0)
+})
+
+test('the OAuth callback keeps the post pending through profile setup', async () => {
+  mockSharedPostRequests(false)
+  rememberPostLink(sharedPostPath)
+  auth.getSession.mockResolvedValue({ data: { session } })
+  const { router, user } = renderAuth('/auth/callback')
+
+  await screen.findByRole('heading', { name: 'Set up your profile.' })
+  await user.type(screen.getByLabelText('Handle'), shareRecipient.handle)
+  await user.type(screen.getByLabelText('Display name'), shareRecipient.displayName)
+  await user.click(screen.getByRole('button', { name: 'Create profile' }))
+  await user.click(await screen.findByRole('link', { name: 'Skip' }))
+
+  expect(await screen.findByRole('heading', { name: 'This post is unavailable.' })).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe(sharedPostPath)
+})
 
 test('shows where to confirm when signup returns no session', async () => {
   auth.signUp.mockResolvedValue({ data: { user: session.user, session: null }, error: null })

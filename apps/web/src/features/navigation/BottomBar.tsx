@@ -12,30 +12,22 @@ type BottomBarProps = {
 
 export default function BottomBar({ onOpenNewPostDrawer }: BottomBarProps) {
     return (
-        <div className={styles.bottomBar}>
-            <Link to="/">
-                <button>
-                    <img src={queueIcon} alt="Queue icon" style={{ width: '1.35rem', height: '1.35rem' }} />
-                </button>
+        <nav className={styles.bottomBar} aria-label="Main navigation">
+            <Link to="/" aria-label="Queue">
+                <img src={queueIcon} alt="" style={{ width: '1.35rem', height: '1.35rem' }} />
             </Link>
-            <Link to="/discover">
-                <button>
-                    <img src={discoverIcon} alt="Discover icon" style={{ width: '1.35rem', height: '1.35rem' }} />
-                </button>
+            <Link to="/discover" aria-label="Discover">
+                <img src={discoverIcon} alt="" style={{ width: '1.35rem', height: '1.35rem' }} />
             </Link>
-            <button onClick={onOpenNewPostDrawer}>
-                <img src={newPostIcon} alt="New Post icon" style={{ width: '1.35rem', height: '1.35rem' }} />
+            <button type="button" aria-label="New Post" onClick={onOpenNewPostDrawer}>
+                <img src={newPostIcon} alt="" style={{ width: '1.35rem', height: '1.35rem' }} />
             </button>
-            <Link to="/saved">
-                <button>
-                    <img src={savedIcon} alt="Saved icon" style={{ width: '1.35rem', height: '1.35rem' }} />
-                </button>
+            <Link to="/saved" aria-label="Saved">
+                <img src={savedIcon} alt="" style={{ width: '1.35rem', height: '1.35rem' }} />
             </Link>
-            <Link to="/profile">
-                <button>
-                    <img src={profileIcon} alt="Profile icon" style={{ width: '1.35rem', height: '1.35rem' }} />
-                </button>
+            <Link to="/profile" aria-label="Profile">
+                <img src={profileIcon} alt="" style={{ width: '1.35rem', height: '1.35rem' }} />
             </Link>
-        </div>
+        </nav>
     )
 };

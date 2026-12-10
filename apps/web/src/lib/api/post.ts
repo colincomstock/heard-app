@@ -1,3 +1,5 @@
+import type { PostViewerData } from '@heard/types';
+
 type PostRequest = {
     caption: string;
     appleMusicTrackId: string;
@@ -56,3 +58,19 @@ export async function addPostComment(token: string, postId: string, body: string
         throw new Error('Failed to add comment');
     }
 };
+
+export function postDetailQueryKey(postId: string, userId: string | null) {
+    return ['post', postId, userId] as const;
+}
+
+export async function getPost(token: string, postId: string, signal?: AbortSignal): Promise<PostViewerData | null> {
+    const response = await fetch(`${import.meta.env.VITE_API_URL}/posts/${encodeURIComponent(postId)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error('Could not load this post');
+
+    const { post }: { post: PostViewerData } = await response.json();
+    return post;
+}

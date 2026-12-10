@@ -3,20 +3,18 @@ import { ArrowUpRight } from "lucide-react";
 import { Heart } from 'lucide-react';
 import { MessageCircleMore } from 'lucide-react';
 import timeAgo from "@/lib/utils";
-import type { ProfilePost as ProfilePostType } from '@heard/types';
+import type { PostViewerData } from '@heard/types';
 import derivePostColors from '@/lib/colors';
+import pfpPlaceholder from '@/assets/profile-picture-icon.png';
 
-export default function ProfilePost(post: ProfilePostType & { style?: React.CSSProperties }) {
-    if (!post.track) return null;
-
-    const derivedColors = derivePostColors(post.track.appleBgColor, post.track.genres[0].badgeColor);
+export default function PostCondensed(post: PostViewerData & { onOpen: () => void }) {
+    const derivedColors = derivePostColors(post.track.appleBgColor, post.track.genres[0]?.badgeColor ?? post.track.appleBgColor);
 
     return (
         <div 
             className={styles.profilePostBase}
             style={
                 {
-                    ...post.style,
                     '--applebgColor': derivedColors.bgColor,
                     '--bgColorBorder': derivedColors.border,
                     '--appleTextColor1': post.track.appleTextColor1,
@@ -26,8 +24,15 @@ export default function ProfilePost(post: ProfilePostType & { style?: React.CSSP
                 } as React.CSSProperties
             }
         >
+            <button
+                id={`open-post-${post.id}`}
+                className={styles.openPost}
+                type="button"
+                aria-label={`Open post: ${post.track.title} by ${post.track.artistName}`}
+                onClick={post.onOpen}
+            />
             <div className={styles.profilePostCard}>
-                <img src={post.track.coverUrl} alt="Album cover" className={`${styles.albumCoverBase} ${derivedColors.isLight ? '' : styles.albumCoverDark}`} />
+                <img src={post.track.coverUrl ?? undefined} alt={post.track.coverUrl ? 'Album cover' : ''} className={`${styles.albumCoverBase} ${derivedColors.isLight ? '' : styles.albumCoverDark}`} />
                 <div className={styles.profilePostBody}>
                     <div className={styles.profilePostInfo}>
                         <div className={styles.profilePostTitleArtist}>
@@ -58,7 +63,7 @@ export default function ProfilePost(post: ProfilePostType & { style?: React.CSSP
                 </div>
             </div>
             <div className={`${styles.userTextPost} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`}>
-                <img src={post.profile.pfpUrl} alt="User profile picture" className={styles.userTextPostPfp} />
+                <img src={post.profile.pfpUrl || pfpPlaceholder} alt="User profile picture" className={styles.userTextPostPfp} />
                 <div className={styles.userTextPostContent}>
                     <div className={styles.userNameTimeAgo}>
                         <span className={styles.username}>{post.profile.displayName}</span>

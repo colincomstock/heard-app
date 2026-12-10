@@ -1,4 +1,4 @@
-import type { ProfileCore, ProfileFull, ProfilePost } from '@heard/types';
+import type { ProfileCore, ProfileFull, PostViewerData } from '@heard/types';
 
 type OnboardingProfile = Omit<ProfileCore, 'pfpUrl'> & {
     pfpUrl: string | null;
@@ -99,11 +99,11 @@ export async function saveProfileAvatar(token: string, image: Blob): Promise<{ p
 
 type MeResponse = { 
     profile: ProfileFull; 
-    posts: ProfilePost[];
+    posts: PostViewerData[];
 };
 
 type LikedPostsResponse = { 
-        likedPosts: ProfilePost[]; 
+        likedPosts: PostViewerData[];
         nextCursor: string | null;
     };
 

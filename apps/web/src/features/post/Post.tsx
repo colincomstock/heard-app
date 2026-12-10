@@ -2,7 +2,7 @@ import styles from './Post.module.css'
 import { useState, useEffect, useRef } from 'react'
 import timeAgo from '../../lib/utils'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '../../components/ui/drawer'
-import type { QueuePost } from '@heard/types'
+import type { PostViewerData } from '@heard/types'
 import derivePostColors from '@/lib/colors'
 import { 
     Heart, 
@@ -16,9 +16,10 @@ import appleMusicLockup from '../../assets/apple-music-lockup-white.svg'
 import spotifyFullLogo from '../../assets/spotify-full-logo-white.png'
 import { useLikePost } from './hooks/useLikePost'
 import { useUnlikePost } from './hooks/useUnlikePost'
+import pfpPlaceholder from '@/assets/profile-picture-icon.png'
 import CommentDrawer from '../comments/CommentDrawer'
 
-export default function Post(post: QueuePost) {
+export default function Post({ inViewer = false, ...post }: PostViewerData & { inViewer?: boolean }) {
     
     // Audio player context
     const {
@@ -40,50 +41,16 @@ export default function Post(post: QueuePost) {
     const [commentsOpen, setCommentsOpen] = useState(false);
     const [listenOpen, setListenOpen] = useState(false);
     
-    // State for managing like status and count of comments and likes for optimistic UI updates
-    const [likedByMe, setLikedByMe] = useState(post.likedByMe);
-    const [likeCount, setLikeCount] = useState(post.likeCount);
-    const [commentCount, setCommentCount] = useState(post.commentCount);
-    
-    // Derive colors for the post card based on the track's Apple Music background color and genre badge color
-    const derivedColors = derivePostColors(post.track.appleBgColor, post.track.genres[0].badgeColor);
+    const like = useLikePost(post.id);
+    const unlike = useUnlikePost(post.id);
+    const likedByMe = like.isPending || (!unlike.isPending && post.likedByMe);
+    const likeCount = Math.max(0, post.likeCount + Number(likedByMe) - Number(post.likedByMe));
+    const previewUrl = post.track.songPreviewUrl;
+    const derivedColors = derivePostColors(post.track.appleBgColor, post.track.genres[0]?.badgeColor ?? post.track.appleBgColor);
 
-    // Function to toggle play/pause for the post's audio preview
     function handlePlayPauseClick() {
-        void toggle(post.track.songPreviewUrl, post.id);
-    };
-    
-    const likeMutation = useLikePost(post.id, {
-        onRollback: () => {
-            setLikedByMe(false);
-            setLikeCount((count) => count - 1);
-        }
-    });
-
-    const unlikeMutation = useUnlikePost(post.id, {
-        onRollback: () => {
-            setLikedByMe(true);
-            setLikeCount((count) => count + 1);
-        }
-    });
-
-    // Function to handle like/unlike actions with optimistic UI updates
-    function handleLikeClick() {
-        if ( likeMutation.isPending || unlikeMutation.isPending ) {
-            return;
-        }
-        
-        const nextLiked = !likedByMe;
-        
-        setLikedByMe(nextLiked);
-        setLikeCount((count) => nextLiked ? count + 1 : count - 1);
-        
-        if (nextLiked) {
-            likeMutation.mutate();
-        } else {
-            unlikeMutation.mutate();
-        }
-    };
+        if (previewUrl) void toggle(previewUrl, post.id).catch(console.error);
+    }
 
     // Refs and IntersectionObserver to handle auto-play/pause when the post is in view
     const cardRef = useRef<HTMLDivElement>(null);
@@ -91,7 +58,7 @@ export default function Post(post: QueuePost) {
     
     useEffect(() => {
         const card = cardRef.current
-        if (!card) return
+        if (inViewer || !card || !previewUrl) return
         
         const observer = new IntersectionObserver(
             ([entry]) => {
@@ -99,7 +66,7 @@ export default function Post(post: QueuePost) {
                 const wasInView = inViewRef.current
 
                 if (isInView && !wasInView) {
-                    void play(post.track.songPreviewUrl, post.id)
+                    void play(previewUrl, post.id).catch(console.error)
                 }
 
                 if (!isInView && wasInView) {
@@ -113,22 +80,23 @@ export default function Post(post: QueuePost) {
 
         observer.observe(card)
         return () => observer.disconnect()
-    }, [post.id, post.track.songPreviewUrl, play, pause])
+    }, [inViewer, post.id, previewUrl, play, pause])
 
 
     return (
         <>
             <div
+                className={inViewer ? styles.viewerPost : undefined}
                 style={
                     { 
-                        scrollSnapAlign: 'start',
+                        scrollSnapAlign: inViewer ? undefined : 'start',
                         '--applebgColor': derivedColors.bgColor,
                         '--bgColorBorder': derivedColors.border,
                         '--appleTextColor1': post.track.appleTextColor1,
                         '--appleTextColor2': post.track.appleTextColor2,
                         '--appleTextColor3': post.track.appleTextColor3,
                         '--appleTextColor4': post.track.appleTextColor4,
-                        '--coverArt': `url(${post.track.coverUrl})`,
+                        '--coverArt': post.track.coverUrl ? `url(${post.track.coverUrl})` : 'none',
                         '--neutralTextColor': derivedColors.isLight ? '#000000' : '#FFFFFF',
                     } as React.CSSProperties
                 }
@@ -137,10 +105,10 @@ export default function Post(post: QueuePost) {
                     <div className={styles.songArea}>
                         <div className={styles.songCardInner}>
                             <div className={styles.albumCoverContainer}>
-                                <img src={post.track.coverUrl} alt="Album cover" className={`${styles.albumCover} ${derivedColors.isLight ? '' : styles.albumCoverDark}`} />
-                                <div className={styles.appleMusicAttr}>
+                                {post.track.coverUrl && <img src={post.track.coverUrl} alt="Album cover" className={`${styles.albumCover} ${derivedColors.isLight ? '' : styles.albumCoverDark}`} />}
+                                {previewUrl && <div className={styles.appleMusicAttr}>
                                     <span>Preview provided by Apple Music</span>
-                                </div>
+                                </div>}
                             </div>
                             <div className={styles.songMetaArea}>
                                 <div className={styles.songMetaListen}>
@@ -148,7 +116,7 @@ export default function Post(post: QueuePost) {
                                         <span className={`${styles.trackTitle} single-line-clamp`}>{post.track.title}</span>
                                         <span className={`${styles.trackArtist} single-line-clamp`}>{post.track.artistName}</span>
                                     </div>
-                                    <button onClick={() => setListenOpen(true)}>
+                                    <button type="button" disabled={!post.track.appleMusicUrl && !post.track.spotifyUrl} onClick={() => setListenOpen(true)}>
                                         <div className={styles.listenButtonIcon}>
                                             <Share size={30} color={post.track.appleTextColor2} />
 
@@ -163,29 +131,31 @@ export default function Post(post: QueuePost) {
                                     <div className={styles.playerProgressFill} style={{ width: `${displayProgress}%` }}></div>
                                 </div>
                                 <div className={styles.controlsSocialArea}>
-                                    <div className={`${styles.playerControls} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`}>
+                                    <button type="button" className={`${styles.playerControls} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`}
+                                        aria-label={previewUrl ? (showPause ? 'Pause preview' : 'Play preview') : 'Preview unavailable'}
+                                        onClick={handlePlayPauseClick} disabled={!previewUrl}
+                                    >
                                         {showPause ? (
-                                            <Pause size={20} color={post.track.appleTextColor1} fill={post.track.appleTextColor1} onClick={handlePlayPauseClick} />
+                                            <Pause size={20} color={post.track.appleTextColor1} fill={post.track.appleTextColor1} />
                                         ) : (
-                                            <Play size={20} color={post.track.appleTextColor1} fill={post.track.appleTextColor1} onClick={handlePlayPauseClick} />
+                                            <Play size={20} color={post.track.appleTextColor1} fill={post.track.appleTextColor1} />
                                         )}
-                                    </div>
+                                    </button>
                                     <div className={styles.socialControls}>
                                         <div className={styles.socialControlIndv}>
-                                            <MessageCircleMore size={30} color={post.track.appleTextColor2} onClick={() => setCommentsOpen(true)} />
-                                            <span>{commentCount}</span>
+                                            <button type="button" className={styles.iconButton} aria-label="Open comments" onClick={() => setCommentsOpen(true)}>
+                                                <MessageCircleMore size={30} color={post.track.appleTextColor2} />
+                                            </button>
+                                            <span>{post.commentCount}</span>
                                         </div>
                                         <div className={styles.socialControlIndv}>                                        
                                             <button 
                                                 type="button" 
                                                 aria-label={likedByMe ? 'Unlike post' : 'Like post'} 
-                                                onClick={handleLikeClick}
-                                                style={{
-                                                    background: 'none',
-                                                    border: 'none',
-                                                    padding: 0,
-                                                    cursor: 'pointer'
-                                                }} 
+                                                className={styles.iconButton}
+                                                aria-pressed={likedByMe}
+                                                disabled={like.isPending || unlike.isPending}
+                                                onClick={() => likedByMe ? unlike.mutate() : like.mutate()}
                                             >
                                                 <Heart 
                                                     size={30} 
@@ -218,7 +188,7 @@ export default function Post(post: QueuePost) {
                                 </div>
                         </div>
                         <div className={`${styles.userTextPost} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`}>
-                            <img src={post.profile.pfpUrl} alt="User profile picture" className={styles.userTextPostPfp} />
+                            <img src={post.profile.pfpUrl || pfpPlaceholder} alt="User profile picture" className={styles.userTextPostPfp} />
                             <div className={styles.userNameTimeAgo}>
                                 <span className={styles.username}>{post.profile.displayName}</span>
                                 <span className={styles.postTime}>{timeAgo(post.createdAt)}</span>
@@ -227,14 +197,12 @@ export default function Post(post: QueuePost) {
                         </div>
                     </div>
                 </div>
-                <div className={styles.feedBuffer}></div>
+                {!inViewer && <div className={styles.feedBuffer} />}
             </div>
             <CommentDrawer 
                 postId={post.id}
                 commentsOpen={commentsOpen}
                 setCommentsOpen={setCommentsOpen}
-                incrementPostCommentCount={() => setCommentCount((count) => count + 1)}
-                decrementPostCommentCount={() => setCommentCount((count) => count - 1)}
             />
             <Drawer open={listenOpen} onOpenChange={setListenOpen}>
                 <DrawerContent>

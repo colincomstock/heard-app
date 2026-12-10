@@ -3,10 +3,10 @@ import type { Genre } from './genre';
 export type TrackCore = {
   id: string;
   title: string;
-  album: string;
+  album: string | null;
   artistName: string;
   artistNames: string[];
-  coverUrl: string;
+  coverUrl: string | null;
   appleBgColor: string;
   appleTextColor1: string;
   appleTextColor2: string;
@@ -16,11 +16,10 @@ export type TrackCore = {
 };
 
 export type TrackViewer = TrackCore & {
-  appleMusicUrl: string;
+  appleMusicUrl: string | null;
   spotifyUrl: string | null;
-  songPreviewUrl: string;
-  releaseDate: string;
+  songPreviewUrl: string | null;
+  releaseDate: string | null;
 };
 
-// Temporary type to maintain functionality while we refactor the track queue to use TrackViewer instead of TrackCore. This will be removed once the refactor is complete.
 export type TrackQueue = TrackViewer;

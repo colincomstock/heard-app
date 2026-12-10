@@ -1,19 +1,31 @@
-import { Navigate, Outlet, useLocation, useMatch } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { useOnboardingProfile } from '@/hooks/useOnboardingProfile';
 import { useAuth } from '../context/useAuth';
 import styles from '../pages/auth/Auth.module.css';
+import { isCanonicalPostPath, pendingPostLink, rememberPostLink } from '@/lib/pendingPostLink';
 
 export const profileSetupPath = '/profile/setup';
 export const profileDetailsPath = '/profile/setup/details';
+
+function RedirectFromPost({ path, to }: { path: string; to: string }) {
+    const navigate = useNavigate();
+    useEffect(() => {
+        rememberPostLink(path);
+        navigate(to, { replace: true });
+    }, [navigate, path, to]);
+    return null;
+}
 
 export default function PrivateRoute() {
     const { isAuthLoading, isAuthenticated, userId } = useAuth();
     const profileQuery = useOnboardingProfile();
     const isProfileSetup = !!useMatch(profileSetupPath);
     const isProfileDetails = !!useMatch(profileDetailsPath);
-    const { state } = useLocation();
+    const { pathname, state } = useLocation();
+    const isPostLink = isCanonicalPostPath(pathname);
 
     if (isAuthLoading || (isAuthenticated && profileQuery.isPending)) {
         return (
@@ -26,7 +38,9 @@ export default function PrivateRoute() {
     }
 
     if (!isAuthenticated) {
-        return <Navigate to="/signin" replace />;
+        return isPostLink
+            ? <RedirectFromPost path={pathname} to="/signin" />
+            : <Navigate to="/signin" replace />;
     }
 
     const profile = profileQuery.data?.profile;
@@ -52,11 +66,13 @@ export default function PrivateRoute() {
     }
 
     if (profile && (isProfileSetup || (isProfileDetails && state?.newProfileUserId !== userId))) {
-        return <Navigate to="/" replace />;
+        return <Navigate to={pendingPostLink() ?? '/'} replace />;
     }
 
     if (!profile && !isProfileSetup) {
-        return <Navigate to={profileSetupPath} replace />;
+        return isPostLink
+            ? <RedirectFromPost path={pathname} to={profileSetupPath} />
+            : <Navigate to={profileSetupPath} replace />;
     }
 
     return <Outlet key={userId} />;

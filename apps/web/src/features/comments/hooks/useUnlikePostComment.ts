@@ -2,11 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { unlikePostComment } from "../../../lib/api/comment";
 import { useAuth } from '@/context/useAuth';
 
-type UseUnlikePostCommentOptions = {
-    onRollback?: () => void;
-};
+import { postCommentsQueryKey } from './usePostComments';
 
-export function useUnlikePostComment(commentId: string, options?: UseUnlikePostCommentOptions) {
+export function useUnlikePostComment(postId: string, commentId: string) {
     const { accessToken, userId } = useAuth();
     const queryClient = useQueryClient();
 
@@ -18,12 +16,9 @@ export function useUnlikePostComment(commentId: string, options?: UseUnlikePostC
 
             return unlikePostComment(accessToken, commentId);
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['queue', userId] });
-        },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: postCommentsQueryKey(postId, userId) }),
         onError: (error) => {
             console.error("Error unliking comment:", error);
-            options?.onRollback?.();
         }
     });
 };

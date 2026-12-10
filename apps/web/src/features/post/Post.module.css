@@ -7,13 +7,35 @@
   flex: 1;
   height: auto;
   min-height: 0;
-  height: calc(100vh - 4rem);
+  height: calc(100vh - var(--bottom-bar-height));
   padding: 4.5rem 2rem 1rem 2rem;
   margin: 0 0.5rem;
   border-radius: 2rem;
   background: var(--applebgColor);
   border: solid 1px var(--bgColorBorder);
   box-shadow: inset 0px 0px 1rem #00000050;
+}
+
+.viewerPost {
+  height: 100%;
+}
+
+.viewerPost .postCard {
+  height: calc(100% - var(--bottom-bar-height));
+}
+
+.iconButton {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  line-height: 0;
+}
+
+.iconButton:disabled,
+.playerControls:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 
 .postCard::before {
@@ -38,7 +60,7 @@
 }
 
 .feedBuffer {
-  height: calc(4rem - 1px);
+  height: calc(var(--bottom-bar-height) - 1px);
   background-color: rgba(0, 0, 0, 0);
 }
 

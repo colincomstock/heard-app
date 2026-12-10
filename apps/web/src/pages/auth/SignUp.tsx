@@ -1,6 +1,7 @@
 import styles from './Auth.module.css';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { pendingPostLink } from '@/lib/pendingPostLink';
 import { isAuthError } from '@supabase/supabase-js';
 import { useAuth } from "../../context/useAuth";
 import { useAppChrome } from '@/context/useAppChrome';
@@ -40,7 +41,7 @@ export default function SignUp() {
     const [error, setError] = useState<string | null>(null);
     const [passwordVisible, setPasswordVisible] = useState(false);
 
-    const { signUpNewUser } = useAuth();
+    const { isAuthenticated, signUpNewUser } = useAuth();
     const navigate = useNavigate();
     const { setHeader, resetHeader, setBottomBarVisible } = useAppChrome();
 
@@ -89,7 +90,7 @@ export default function SignUp() {
             if (!result.success) {
                 setError(signupErrorMessage(result.error));
             } else if (result.data?.session) {
-                navigate('/', { replace: true });
+                navigate(pendingPostLink() ?? '/', { replace: true });
             } else {
                 setPassword('');
                 setPasswordConfirmation('');
@@ -103,6 +104,9 @@ export default function SignUp() {
         }
     };
 
+
+    const postPath = pendingPostLink();
+    if (isAuthenticated && !loading && postPath) return <Navigate to={postPath} replace />;
 
     return (
         <main className={styles.authPage}>

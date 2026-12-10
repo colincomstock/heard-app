@@ -1,0 +1,65 @@
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #09090b;
+  color: white;
+}
+
+.pagination button {
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  border-radius: 0.75rem;
+  background: #27272a;
+  cursor: pointer;
+}
+
+.feed {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+
+.slide {
+  position: relative;
+  height: 100%;
+  scroll-snap-align: start;
+}
+
+.loadMore {
+  position: absolute;
+  bottom: 0;
+  height: 1px;
+  width: 1px;
+}
+
+.shareStatus,
+.pagination {
+  position: absolute;
+  z-index: 1;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  background: #18181b;
+}
+
+.shareStatus {
+  right: 1rem;
+  top: 4.5rem;
+}
+
+.shareStatus input {
+  max-width: min(20rem, 72vw);
+  background: #27272a;
+  padding: 0.5rem;
+}
+
+.pagination {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--bottom-bar-height) + max(0.75rem, env(safe-area-inset-bottom)));
+}

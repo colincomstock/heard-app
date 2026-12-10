@@ -1,6 +1,7 @@
 import styles from './Auth.module.css';
 import { useState, useEffect } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { pendingPostLink } from '@/lib/pendingPostLink';
 import { isAuthError } from '@supabase/supabase-js';
 import { useAuth } from "../../context/useAuth";
 import { useAppChrome } from '@/context/useAppChrome';
@@ -19,7 +20,7 @@ export default function SignIn() {
     const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
     const [passwordVisible, setPasswordVisible] = useState(false);
 
-    const { signInUser } = useAuth();
+    const { isAuthenticated, signInUser } = useAuth();
     const { state } = useLocation();
     const navigate = useNavigate();
     const { setHeader, resetHeader, setBottomBarVisible } = useAppChrome();
@@ -50,7 +51,8 @@ export default function SignIn() {
             const address = email.trim();
             const result = await signInUser(address, password);
             if (result.success) {
-                navigate('/'); // Redirect to queue page after successful signin
+                const postPath = pendingPostLink();
+                navigate(postPath ?? '/', { replace: !!postPath });
             } else if (isAuthError(result.error) && result.error.code === 'email_not_confirmed') {
                 setError('Confirm your email before signing in.');
                 setUnconfirmedEmail(address);
@@ -64,6 +66,9 @@ export default function SignIn() {
         }
     };
 
+
+    const postPath = pendingPostLink();
+    if (isAuthenticated && !loading && postPath) return <Navigate to={postPath} replace />;
 
     return (
         <main className={styles.authPage}>

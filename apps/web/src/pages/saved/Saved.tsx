@@ -1,14 +1,24 @@
 import { useAppChrome } from '@/context/useAppChrome';
 import styles from './Saved.module.css';
-import { Fragment, useEffect, useRef } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ArrowUpDown, MessageCircleHeart } from 'lucide-react';
 import saveIcon from '../../assets/saved-icon-2.png';
+import pfpPlaceholder from '@/assets/profile-picture-icon.png';
 import { useMe } from '@/hooks/useMe';
 import { useGetLiked } from './hooks/useGetLiked';
-import ProfilePost from '@/features/post/PostCondensed';
+import PostCondensed from '@/features/post/PostCondensed';
+import PostViewer from '@/features/post/PostViewer';
 import { Spinner } from '@/components/ui/spinner';
 
 export default function Saved() {
+    const { key: locationKey } = useLocation();
+    const [selectedPost, setSelectedPost] = useState<{ id: string; locationKey: string } | null>(null);
+    const selectedPostId = selectedPost?.locationKey === locationKey ? selectedPost.id : null;
+    if (selectedPost && selectedPost.locationKey !== locationKey) setSelectedPost(null);
+    const listHeading = useRef<HTMLHeadingElement>(null);
+    const listRef = useRef<HTMLDivElement>(null);
+    const listScrollTop = useRef(0);
 
     const { setHeader, resetHeader } = useAppChrome();
     
@@ -43,24 +53,27 @@ export default function Saved() {
         isError: likedIsError,
         fetchNextPage,
         hasNextPage,
+        isFetching: isFetchingLiked,
         isFetchingNextPage,
+        isFetchNextPageError,
     } = useGetLiked();
 
     const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
     const likedPosts = likedData?.pages.flatMap(page => page.likedPosts) ?? [];
     const lastPageIndex = (likedData?.pages.length ?? 0) - 1;
+    const loadMore = useCallback(() => {
+        if (!isFetchingLiked) void fetchNextPage({ cancelRefetch: false });
+    }, [fetchNextPage, isFetchingLiked]);
 
     useEffect(() => {
         const loadMoreElement = loadMoreRef.current;
 
-        if (!loadMoreElement || !hasNextPage || isFetchingNextPage) return;
+        if (!loadMoreElement || selectedPostId || !hasNextPage || isFetchingLiked || isFetchNextPageError) return;
 
         const observer = new IntersectionObserver(
             ([entry]) => {
-                if (entry.isIntersecting && hasNextPage && !isFetchingNextPage) {
-                    void fetchNextPage();
-                }
+                if (entry.isIntersecting) loadMore();
             },
             {
                 root: null,
@@ -74,12 +87,24 @@ export default function Saved() {
         return () => {
             observer.disconnect();
         };
-    }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+    }, [loadMore, hasNextPage, isFetchingLiked, isFetchNextPageError, selectedPostId]);
 
     const LOAD_TRIGGER_INDEX = 7;
 
+    function openPost(postId: string) {
+        listScrollTop.current = listRef.current?.scrollTop ?? 0;
+        setSelectedPost({ id: postId, locationKey });
+    }
+
+    const closePost = useCallback(() => setSelectedPost(null), []);
+    const returnFocus = useCallback(() => {
+        if (!listRef.current) return null;
+        listRef.current.scrollTop = listScrollTop.current;
+        return document.getElementById(`open-post-${selectedPostId}`) ?? listHeading.current;
+    }, [selectedPostId]);
+
     return (
-        <div className = {styles.savedPage}>
+        <div className={styles.savedPage} ref={listRef} inert={!!selectedPostId} aria-hidden={!!selectedPostId || undefined}>
             <div 
                 className={styles.savedHeader}
                 style={
@@ -91,10 +116,10 @@ export default function Saved() {
                 <div className={styles.profileHeaderBg} />
                 <div className={styles.profileHeaderTopMask} />
                 <div className={styles.pfpArea}>
-                    <img src={meData?.profile?.pfpUrl} alt="Profile picture" />
+                    <img src={meData?.profile?.pfpUrl || pfpPlaceholder} alt="Profile picture" />
                 </div>
                 <div className={styles.savedHeaderTitle}>
-                    <h1>{meData?.profile?.displayName}'s saved posts</h1>
+                    <h1 ref={listHeading} tabIndex={-1}>{meData?.profile?.displayName}'s saved posts</h1>
                     <span>posts you have liked will appear here</span>
                 </div>
             </div>
@@ -102,10 +127,10 @@ export default function Saved() {
                 {likedIsPending ? (
                     <div className={styles.placeholder}><Spinner /></div>
                 ) : null}
-                {likedIsError ? (
+                {likedIsError && !likedData ? (
                     <div className={styles.placeholder}>Something went wrong.</div>
                 ) : null}
-                {!likedIsPending && !likedIsError && likedPosts.length > 0 ? (
+                {likedPosts.length > 0 ? (
                     likedData?.pages.map((page, pageIndex) => {
                         const triggerIndex = Math.min(LOAD_TRIGGER_INDEX, page.likedPosts.length - 1);
                         const shouldUseLoadTrigger = hasNextPage && pageIndex === lastPageIndex;
@@ -120,9 +145,7 @@ export default function Saved() {
                                     className="condensedPostWrapper"
                                     style={{ '--delay': `${Math.min(postIndex, 6) * 150}ms` } as React.CSSProperties}
                                 >
-                                    <ProfilePost
-                                        {...post}
-                                    />
+                                    <PostCondensed {...post} onOpen={() => openPost(post.id)} />
                                 </div>
                             </Fragment>
                         ));
@@ -136,9 +159,10 @@ export default function Saved() {
                     </div>
                 ) : null}
             </div>
-            {hasNextPage ? (
+            {!selectedPostId && hasNextPage ? (
                 <div className={styles.loadMoreTrigger}>
                     {isFetchingNextPage ? <Spinner /> : null}
+                    {isFetchNextPageError && <button type="button" onClick={loadMore}>Retry loading more</button>}
                 </div>
             ) : null}
             <div className={styles.savedPageBottom}>
@@ -146,6 +170,20 @@ export default function Saved() {
                     <span>end of saved posts.</span>
                 )}
             </div>
+            {selectedPostId && (
+                <PostViewer
+                    posts={likedPosts}
+                    initialPostId={selectedPostId}
+                    onClose={closePost}
+                    returnFocus={returnFocus}
+                    pagination={{
+                        hasNextPage: !!hasNextPage,
+                        isFetching: isFetchingNextPage,
+                        hasError: isFetchNextPageError,
+                        loadMore,
+                    }}
+                />
+            )}
         </div>
     );
 }

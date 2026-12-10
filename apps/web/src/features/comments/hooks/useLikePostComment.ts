@@ -2,11 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { likePostComment } from "../../../lib/api/comment";
 import { useAuth } from '@/context/useAuth';
 
-type UseLikePostCommentOptions = {
-    onRollback?: () => void;
-};
+import { postCommentsQueryKey } from './usePostComments';
 
-export function useLikePostComment(commentId: string, options?: UseLikePostCommentOptions) {
+export function useLikePostComment(postId: string, commentId: string) {
     const { accessToken, userId } = useAuth();
     const queryClient = useQueryClient();
 
@@ -18,12 +16,9 @@ export function useLikePostComment(commentId: string, options?: UseLikePostComme
 
             return likePostComment(accessToken, commentId);
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['queue', userId] });
-        },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: postCommentsQueryKey(postId, userId) }),
         onError: (error) => {
             console.error("Error liking comment:", error);
-            options?.onRollback?.();
         }
     });
 };

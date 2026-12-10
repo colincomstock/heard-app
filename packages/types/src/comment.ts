@@ -8,5 +8,5 @@ export type Comment = {
     likedByMe: boolean;
     createdAt: string;
     updatedAt: string;
-    profile: ProfileCore;
+    profile: ProfileCore | null;
 };

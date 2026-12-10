@@ -14,6 +14,21 @@
   box-shadow: inset 0px 0px 0.5rem #00000038;
 
 }
+.openPost {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.openPost:focus-visible {
+  outline: 2px solid var(--appleTextColor1);
+  outline-offset: 3px;
+}
+
 .profilePostBase::before {
   content: "";
   z-index: -1;

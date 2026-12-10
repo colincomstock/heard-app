@@ -1,6 +1,6 @@
-import type { QueuePost } from '@heard/types';
+import type { PostViewerData } from '@heard/types';
 
-type QueueResponse = { posts: QueuePost[] };
+type QueueResponse = { posts: PostViewerData[] };
 
 export async function getQueuePosts(token: string): Promise<QueueResponse> {
     const response = await fetch(`${import.meta.env.VITE_API_URL}/queue`, {
