@@ -75,6 +75,7 @@ function mockPostLists(getComments?: (url: URL) => Response) {
         if (path === '/me/profile') return Response.json({ profile });
         if (path === '/me') return Response.json({ profile, posts });
         if (path === '/me/liked') return Response.json({ likedPosts: saved, nextCursor: null });
+        if (path === `/posts/${posts[1].id}`) return Response.json({ post: posts[1] });
         if (path === `/posts/${posts[1].id}/unlike`) {
             saved = saved.filter(post => post.id !== posts[1].id);
             return Response.json({});
@@ -196,4 +197,19 @@ test('the current bottom tab exits its viewer without reopening it on history Ba
 
     await act(() => router.navigate(-1));
     expect(screen.queryByRole('region', { name: 'Post viewer' })).not.toBeInTheDocument();
+});
+
+test('bottom navigation keeps the last tab selected on standalone posts', async () => {
+    mockPostLists();
+    const { router, user } = renderApp('/saved');
+    const navigation = within(await screen.findByRole('navigation', { name: 'Main navigation' }));
+    expect(navigation.getByRole('link', { name: 'Saved', current: 'page' })).toBeInTheDocument();
+
+    await act(() => router.navigate(`/post/${posts[1].id}`));
+    await screen.findByRole('region', { name: 'Post viewer' });
+    expect(navigation.getByRole('link', { name: 'Saved', current: true })).toBeInTheDocument();
+
+    await user.click(navigation.getByRole('link', { name: 'Discover' }));
+    expect(navigation.getByRole('link', { name: 'Discover', current: 'page' })).toBeInTheDocument();
+    expect(navigation.queryByRole('link', { name: 'Saved', current: true })).not.toBeInTheDocument();
 });

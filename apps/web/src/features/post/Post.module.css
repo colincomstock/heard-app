@@ -7,9 +7,9 @@
   flex: 1;
   height: auto;
   min-height: 0;
-  height: calc(100vh - var(--bottom-bar-height));
-  padding: 4.5rem 2rem 1rem 2rem;
-  margin: 0 0.5rem;
+  height: calc(100vh);
+  padding: 4.5rem 2rem calc(var(--bottom-bar-height) + 1px + 1rem) 2rem;
+  margin: 0 0rem;
   border-radius: 2rem;
   background: var(--applebgColor);
   border: solid 1px var(--bgColorBorder);
@@ -21,7 +21,7 @@
 }
 
 .viewerPost .postCard {
-  height: calc(100% - var(--bottom-bar-height));
+  height: calc(100%);
 }
 
 .iconButton {
