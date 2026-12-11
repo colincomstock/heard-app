@@ -31,7 +31,7 @@ export default function PostViewer({ posts, initialPostId, animateEntrance = fal
     const feedRef = useRef<HTMLDivElement>(null);
     const viewerRef = useRef<HTMLElement>(null);
     const isClosing = useRef(false);
-    const lastSlideRef = useRef<HTMLDivElement>(null);
+    const loadMoreRef = useRef<HTMLDivElement>(null);
     const aligned = useRef(false);
     const { isMuted, setMuted, play, pause } = useAudioPlayer();
     const { setHeaderOverride } = useAppChrome();
@@ -129,12 +129,12 @@ export default function PostViewer({ posts, initialPostId, animateEntrance = fal
 
     useEffect(() => {
         const feed = feedRef.current;
-        const lastSlide = lastSlideRef.current;
-        if (!feed || !lastSlide || !hasNextPage || isFetching || hasError || !loadMore) return;
+        const target = loadMoreRef.current;
+        if (!feed || !target || !hasNextPage || isFetching || hasError || !loadMore) return;
         const observer = new IntersectionObserver(([entry]) => {
             if (entry.isIntersecting) loadMore();
         }, { root: feed, rootMargin: '120px 0px' });
-        observer.observe(lastSlide);
+        observer.observe(target);
         return () => observer.disconnect();
     }, [hasNextPage, isFetching, hasError, loadMore, posts.length]);
 
@@ -157,14 +157,19 @@ export default function PostViewer({ posts, initialPostId, animateEntrance = fal
                     if (event.key === 'Escape' && event.target === event.currentTarget) closeViewer();
                 }}
             >
-                {posts.map((post, index) => (
-                    <div key={post.id} className={styles.slide} inert={index !== activeIndex}
-                        aria-hidden={index !== activeIndex || undefined}
-                    >
-                        <Post {...post} inViewer deferArtwork={Math.abs(index - activeIndex) > 1} />
-                        {index === posts.length - 1 && <div ref={lastSlideRef} className={styles.loadMore} />}
-                    </div>
-                ))}
+                {posts.map((post, index) => {
+                    const isNearby = Math.abs(index - activeIndex) <= 1;
+                    return (
+                        <div key={post.id} className={styles.slide} inert={index !== activeIndex}
+                            aria-hidden={index !== activeIndex || undefined}
+                        >
+                            <Post {...post} inViewer artworkPriority={isNearby ? 'high' : 'low'} />
+                            {hasNextPage && index === Math.max(0, posts.length - 2) && (
+                                <div ref={loadMoreRef} className={styles.loadMore} aria-hidden="true" />
+                            )}
+                        </div>
+                    );
+                })}
             </div>
             {isFetching && hasNextPage && <div className={styles.pagination}><Spinner aria-label="Loading more posts" /></div>}
             {hasError && <div className={styles.pagination}><button type="button" onClick={loadMore}>Retry loading more</button></div>}

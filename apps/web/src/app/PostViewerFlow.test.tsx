@@ -26,13 +26,15 @@ const posts: PostViewerData[] = ['One', 'Two', 'Three'].map((title, index) => ({
     track: {
         id: title, title, artistName: 'Artist', artistNames: ['Artist'],
         coverUrl: `https://images.example.invalid/${title}.jpg`, album: null,
-        appleBgColor: '#27272a', appleTextColor1: '#ffffff', appleTextColor2: '#ffffff',
+        appleBgColor: index === 2 ? '#f9b9cf' : '#27272a', appleTextColor1: '#ffffff', appleTextColor2: '#ffffff',
         appleTextColor3: '#ffffff', appleTextColor4: '#ffffff', appleMusicUrl: null, spotifyUrl: null,
-        songPreviewUrl: `https://audio.example.invalid/${title}`, releaseDate: null, genres: [],
+        songPreviewUrl: `https://audio.example.invalid/${title}`, releaseDate: null,
+        genres: [{ id: 'rock', name: 'Rock', slug: 'rock', badgeColor: '#4273aa' }],
     },
 }));
 const ok = async () => ({ success: true } as const);
 let observers: IntersectionObserverCallback[];
+const observeTarget = vi.fn<(target: Element) => void>();
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -40,7 +42,7 @@ beforeEach(() => {
     vi.stubEnv('VITE_API_URL', 'https://heard-api.example.invalid');
     vi.stubGlobal('IntersectionObserver', class {
         constructor(callback: IntersectionObserverCallback) { observers.push(callback); }
-        observe() {}
+        observe = observeTarget;
         disconnect() {}
     });
 });
@@ -69,7 +71,7 @@ function renderApp(path: string) {
     return { router, user };
 }
 
-function mockPostLists(getComments?: (url: URL) => Response) {
+function mockPostLists(getComments?: (url: URL) => Response, getLiked?: (url: URL) => Response | Promise<Response>) {
     let saved = posts;
     const requestedPaths: string[] = [];
     vi.stubGlobal('fetch', vi.fn<typeof fetch>(async input => {
@@ -78,7 +80,7 @@ function mockPostLists(getComments?: (url: URL) => Response) {
         requestedPaths.push(path);
         if (path === '/me/profile') return Response.json({ profile });
         if (path === '/me') return Response.json({ profile, posts });
-        if (path === '/me/liked') return Response.json({ likedPosts: saved, nextCursor: null });
+        if (path === '/me/liked') return getLiked?.(url) ?? Response.json({ likedPosts: saved, nextCursor: null });
         if (path === `/posts/${posts[1].id}`) return Response.json({ post: posts[1] });
         if (path === `/posts/${posts[1].id}/unlike`) {
             saved = saved.filter(post => post.id !== posts[1].id);
@@ -105,10 +107,10 @@ test('Saved retains its header identity in the viewer and restores focus on clos
     const viewer = await screen.findByRole('region', { name: 'Post viewer' });
     expect(viewer).toHaveClass(viewerStyles.slideIn);
     const [firstCover, selectedCover, nextCover] = within(viewer).getAllByAltText('Album cover');
-    expect(firstCover).not.toHaveAttribute('loading');
-    expect(selectedCover).not.toHaveAttribute('loading');
+    expect(firstCover).toHaveAttribute('fetchpriority', 'high');
+    expect(selectedCover).toHaveAttribute('fetchpriority', 'high');
     expect(selectedCover).toHaveAttribute('decoding', 'async');
-    expect(nextCover).not.toHaveAttribute('loading');
+    expect(nextCover).toHaveAttribute('fetchpriority', 'high');
     expect(header.getByRole('heading', { name: 'saved' })).toBeInTheDocument();
     expect(header.getByRole('img', { name: 'App Logo' })).toHaveAttribute('src', savedIcon);
     expect(banner.querySelector(`.${headerStyles.spacer}`)).toBeInTheDocument();
@@ -121,9 +123,10 @@ test('Saved retains its header identity in the viewer and restores focus on clos
     Object.defineProperty(feed, 'clientHeight', { value: 600 });
     fireEvent.scroll(feed, { target: { scrollTop: 1200 } });
     expect(audio.play).toHaveBeenLastCalledWith(posts[2].track.songPreviewUrl, posts[2].id);
-    expect(firstCover).toHaveAttribute('loading', 'lazy');
-    expect(selectedCover).not.toHaveAttribute('loading');
-    expect(nextCover).not.toHaveAttribute('loading');
+    expect(firstCover).toHaveAttribute('fetchpriority', 'low');
+    expect(firstCover).not.toHaveAttribute('loading');
+    expect(selectedCover).toHaveAttribute('fetchpriority', 'high');
+    expect(nextCover).toHaveAttribute('fetchpriority', 'high');
     await user.click(header.getByRole('button', { name: 'Mute' }));
     expect(audio.setMuted).toHaveBeenCalledWith(true);
 
@@ -160,6 +163,66 @@ test('the viewer loads comments only on open even when the post has a count of z
     expect(paths.filter(path => path.endsWith('/comments'))).toEqual([`/posts/${posts[1].id}/comments`]);
     expect(screen.getByRole('dialog', { name: 'Comments' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Main navigation' })).not.toBeInTheDocument();
+});
+
+test('a fast jump during the viewer entrance lands on a rendered post', async () => {
+    mockPostLists();
+    let finishEntrance!: () => void;
+    const finished = new Promise<void>(resolve => { finishEntrance = resolve; });
+    const animations = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'getAnimations');
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+        configurable: true,
+        value: () => [{ finished }],
+    });
+    try {
+        const { user } = renderApp('/saved');
+        await user.click(await screen.findByRole('button', { name: 'Open post: One by Artist' }));
+        const viewer = within(await screen.findByRole('region', { name: 'Post viewer' }));
+        const feed = viewer.getByRole('region', { name: 'Post feed' });
+        const covers = viewer.getAllByAltText('Album cover');
+        expect(covers).toHaveLength(3);
+        expect(covers[2]).toHaveAttribute('fetchpriority', 'low');
+        expect(covers[2]).not.toHaveAttribute('loading');
+        expect(feed.children[0].querySelectorAll('.glass-area')).toHaveLength(4);
+
+        Object.defineProperty(feed, 'clientHeight', { value: 600 });
+        fireEvent.scroll(feed, { target: { scrollTop: 1200 } });
+        expect(viewer.getByRole('img', { name: 'Album cover' })).toBe(covers[2]);
+        expect(covers[2]).toHaveAttribute('fetchpriority', 'high');
+        const activeSlide = feed.children[2];
+        expect(activeSlide.querySelectorAll('.glass-area-light-bg')).toHaveLength(4);
+
+        await act(async () => finishEntrance());
+        expect(viewer.getAllByAltText('Album cover')).toHaveLength(3);
+    } finally {
+        if (animations) Object.defineProperty(HTMLElement.prototype, 'getAnimations', animations);
+        else Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations');
+    }
+});
+
+test('the viewer begins loading Saved before the last slide and keeps the last loaded post visible', async () => {
+    let finishPage!: (response: Response) => void;
+    const nextPage = new Promise<Response>(resolve => { finishPage = resolve; });
+    mockPostLists(undefined, url => url.searchParams.has('cursor')
+        ? nextPage
+        : Response.json({ likedPosts: posts, nextCursor: 'next' }));
+    const { user } = renderApp('/saved');
+    await user.click(await screen.findByRole('button', { name: 'Open post: One by Artist' }));
+    const viewer = within(await screen.findByRole('region', { name: 'Post viewer' }));
+    const feed = viewer.getByRole('region', { name: 'Post feed' });
+    const target = feed.children[1].querySelector(`.${viewerStyles.loadMore}`);
+    const observerIndex = observeTarget.mock.calls.findIndex(([element]) => element === target);
+    expect(observerIndex).toBeGreaterThanOrEqual(0);
+
+    act(() => observers[observerIndex]([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+    await viewer.findByLabelText('Loading more posts');
+    Object.defineProperty(feed, 'clientHeight', { value: 600 });
+    fireEvent.scroll(feed, { target: { scrollTop: 1200 } });
+    expect(feed.children).toHaveLength(3);
+    expect(viewer.getByRole('img', { name: 'Album cover' })).toHaveAttribute('src', posts[2].track.coverUrl);
+
+    await act(async () => finishPage(Response.json({ likedPosts: [], nextCursor: null })));
+    await waitFor(() => expect(viewer.queryByLabelText('Loading more posts')).not.toBeInTheDocument());
 });
 
 test('a failed comment page waits for manual retry while keeping loaded comments', async () => {

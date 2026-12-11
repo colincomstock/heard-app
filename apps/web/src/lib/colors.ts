@@ -70,8 +70,8 @@ export default function derivePostColors(bgHexColor: string, badgeHexColor: stri
     if (bgLuminance >= LUMINANCE_THRESHOLD) {
         const lightBgColor: Hsl = {
             h: hsl.h,
-            s: clamp(hsl.s + LIGHT_BG_SAT_ADJUSTMENT, 0, 90),
-            l: clamp(hsl.l + LIGHT_BG_LUM_ADJUSTMENT, 0, 90),
+            s: clamp(hsl.s + LIGHT_BG_SAT_ADJUSTMENT, 0, 85),
+            l: clamp(hsl.l + LIGHT_BG_LUM_ADJUSTMENT, 0, 88),
         };
 
         const lightBorderColor: Hsl = {

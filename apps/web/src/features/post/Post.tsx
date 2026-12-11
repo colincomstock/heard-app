@@ -19,9 +19,9 @@ import { useUnlikePost } from './hooks/useUnlikePost'
 import pfpPlaceholder from '@/assets/profile-picture-icon.png'
 import CommentDrawer from '../comments/CommentDrawer'
 
-export default function Post({ inViewer = false, deferArtwork = false, ...post }: PostViewerData & {
+export default function Post({ inViewer = false, artworkPriority, ...post }: PostViewerData & {
     inViewer?: boolean;
-    deferArtwork?: boolean;
+    artworkPriority?: 'high' | 'low';
 }) {
     
     // Audio player context
@@ -41,8 +41,8 @@ export default function Post({ inViewer = false, deferArtwork = false, ...post }
     const showPause = isActive && isPlaying;
     
     // State for managing drawer visibility
-    const [commentsOpen, setCommentsOpen] = useState(false);
-    const [listenOpen, setListenOpen] = useState(false);
+    const [commentsOpen, setCommentsOpen] = useState<boolean | null>(null);
+    const [listenOpen, setListenOpen] = useState<boolean | null>(null);
     
     const like = useLikePost(post.id);
     const unlike = useUnlikePost(post.id);
@@ -50,6 +50,7 @@ export default function Post({ inViewer = false, deferArtwork = false, ...post }
     const likeCount = Math.max(0, post.likeCount + Number(likedByMe) - Number(post.likedByMe));
     const previewUrl = post.track.songPreviewUrl;
     const derivedColors = derivePostColors(post.track.appleBgColor, post.track.genres[0]?.badgeColor ?? post.track.appleBgColor);
+    const glassClass = derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area';
 
     function handlePlayPauseClick() {
         if (previewUrl) void toggle(previewUrl, post.id).catch(console.error);
@@ -109,10 +110,13 @@ export default function Post({ inViewer = false, deferArtwork = false, ...post }
                             <div className={styles.albumCoverContainer}>
                                 {post.track.coverUrl && (
                                     <img
+                                        key={post.track.coverUrl}
                                         src={post.track.coverUrl}
                                         alt="Album cover"
-                                        loading={deferArtwork ? 'lazy' : undefined}
+                                        fetchPriority={artworkPriority}
                                         decoding={inViewer ? 'async' : undefined}
+                                        data-reserve-cover={inViewer ? '' : undefined}
+                                        onLoad={inViewer ? event => event.currentTarget.removeAttribute('data-reserve-cover') : undefined}
                                         className={`${styles.albumCover} ${derivedColors.isLight ? '' : styles.albumCoverDark}`}
                                     />
                                 )}
@@ -137,11 +141,11 @@ export default function Post({ inViewer = false, deferArtwork = false, ...post }
                                     </button>
                                 </div>
 
-                                <div className={`${styles.playerProgressBar} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`}>
+                                <div className={`${styles.playerProgressBar} ${glassClass}`}>
                                     <div className={styles.playerProgressFill} style={{ width: `${displayProgress}%` }}></div>
                                 </div>
                                 <div className={styles.controlsSocialArea}>
-                                    <button type="button" className={`${styles.playerControls} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`}
+                                    <button type="button" className={`${styles.playerControls} ${glassClass}`}
                                         aria-label={previewUrl ? (showPause ? 'Pause preview' : 'Play preview') : 'Preview unavailable'}
                                         onClick={handlePlayPauseClick} disabled={!previewUrl}
                                     >
@@ -188,7 +192,7 @@ export default function Post({ inViewer = false, deferArtwork = false, ...post }
                                     {post.track.genres.map((genre) => (
                                         <div
                                             key={genre.name}
-                                            className={`${styles.indvBadge} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`}
+                                            className={`${styles.indvBadge} ${glassClass}`}
                                             style={{ '--badgeColor': genre.badgeColor } as React.CSSProperties}
                                         >
                                             <span className={styles.badgeColorDot}>⬤ </span>
@@ -197,11 +201,11 @@ export default function Post({ inViewer = false, deferArtwork = false, ...post }
                                     ))}
                                 </div>
                         </div>
-                        <div className={`${styles.userTextPost} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`}>
+                        <div className={`${styles.userTextPost} ${glassClass}`}>
                             <img
                                 src={post.profile.pfpUrl || pfpPlaceholder}
                                 alt="User profile picture"
-                                loading={deferArtwork ? 'lazy' : undefined}
+                                fetchPriority={artworkPriority}
                                 decoding={inViewer ? 'async' : undefined}
                                 className={styles.userTextPostPfp}
                             />
@@ -214,12 +218,12 @@ export default function Post({ inViewer = false, deferArtwork = false, ...post }
                     </div>
                 </div>
             </div>
-            <CommentDrawer 
+            {commentsOpen !== null && <CommentDrawer
                 postId={post.id}
                 commentsOpen={commentsOpen}
                 setCommentsOpen={setCommentsOpen}
-            />
-            <Drawer open={listenOpen} onOpenChange={setListenOpen}>
+            />}
+            {listenOpen !== null && <Drawer open={listenOpen} onOpenChange={setListenOpen}>
                 <DrawerContent>
                     <DrawerHeader>
                         <DrawerTitle style={{padding: "1rem", display: "flex", alignItems: "center", justifyContent: "center", gap: "0.5rem"}}>Open in <Share size={16} /></DrawerTitle>
@@ -243,7 +247,7 @@ export default function Post({ inViewer = false, deferArtwork = false, ...post }
                         <div></div>
                     </div>
                 </DrawerContent>
-            </Drawer>
+            </Drawer>}
         </>
         
     )

@@ -79,6 +79,10 @@
   border: 1px solid var(--bgColorBorder);
 }
 
+.albumCover[data-reserve-cover] {
+  height: 500px;
+}
+
 .songCardInner {
   display: flex;
   flex-direction: column;

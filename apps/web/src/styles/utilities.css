@@ -51,17 +51,16 @@
 
 .postWrapper {
   width: 100%;
-  opacity: 1;
-
-  filter: blur(0.5rem);
-  animation: post-enter 300ms ease-out forwards;
+  animation: post-enter 300ms ease-out backwards;
   animation-delay: var(--delay);
 }
 
 @keyframes post-enter {
+  from {
+    filter: blur(0.5rem);
+  }
+
   to {
-    opacity: 1;
-    transform: translateY(0);
     filter: blur(0);
   }
 }

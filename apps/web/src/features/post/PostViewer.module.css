@@ -52,10 +52,6 @@
   scroll-snap-align: start;
 }
 
-.slide[inert] {
-  content-visibility: auto;
-}
-
 .loadMore {
   position: absolute;
   top: 0;
