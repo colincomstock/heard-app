@@ -67,7 +67,7 @@ export default function QueueFeed() {
                 {data.posts && data.posts.length > 0 ? data.posts.map((post, index) => (
                     <div
                         key={post.id}
-                        className="postWrapper"
+                        className={`${styles.slide} postWrapper`}
                         style={{ '--delay': `${Math.min(index, 3) * 100}ms` } as React.CSSProperties}
                     >
                         <Post key={post.id} {...post}/>

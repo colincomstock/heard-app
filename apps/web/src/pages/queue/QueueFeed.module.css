@@ -1,5 +1,12 @@
 .feed {
+  position: fixed;
+  inset: 0;
   overflow-y: scroll;
-  height: 100vh;
+  overscroll-behavior-y: contain;
   scroll-snap-type: y mandatory;
+}
+
+.slide {
+  height: 100%;
+  scroll-snap-align: start;
 }

@@ -86,10 +86,9 @@ export default function Post({ inViewer = false, ...post }: PostViewerData & { i
     return (
         <>
             <div
-                className={inViewer ? styles.viewerPost : undefined}
+                className={styles.postFrame}
                 style={
                     { 
-                        scrollSnapAlign: inViewer ? undefined : 'start',
                         '--applebgColor': derivedColors.bgColor,
                         '--bgColorBorder': derivedColors.border,
                         '--appleTextColor1': post.track.appleTextColor1,
@@ -197,7 +196,6 @@ export default function Post({ inViewer = false, ...post }: PostViewerData & { i
                         </div>
                     </div>
                 </div>
-                {!inViewer && <div className={styles.feedBuffer} />}
             </div>
             <CommentDrawer 
                 postId={post.id}
