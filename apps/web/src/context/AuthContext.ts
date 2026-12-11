@@ -15,6 +15,7 @@ export interface AuthContextType {
     userId: string | null;
     isAuthLoading: boolean;
     isAuthenticated: boolean;
+    recoverSession: (rejectedAccessToken: string) => Promise<Session | null>;
     signUpNewUser: (email: string, password: string) => Promise<AuthResult<AuthResponse["data"]>>;
     signInUser: (email: string, password: string) => Promise<AuthResult<AuthResponse["data"]>>;
     signInWithProvider: (provider: SignInProvider) => Promise<AuthResult>;

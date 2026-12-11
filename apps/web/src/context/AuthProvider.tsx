@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { AuthContext, oauthCallbackPath, signupConfirmationPath, type AuthResult, type SignInProvider } from "./AuthContext";
 import { supabase } from "../lib/supabaseClient";
-import type { Session, AuthResponse } from "@supabase/supabase-js";
+import { isAuthSessionMissingError, type Session, type AuthResponse } from "@supabase/supabase-js";
 import { clearPostLink } from '@/lib/pendingPostLink';
 
 interface AuthProviderProps {
@@ -74,6 +74,20 @@ export const AuthContextProvider = ({ children }: AuthProviderProps) => {
         }
     };
 
+    const recoverSession = async (rejectedAccessToken: string): Promise<Session | null> => {
+        const current = await supabase.auth.getSession();
+        const result = current.data.session?.access_token === rejectedAccessToken
+            ? await supabase.auth.refreshSession()
+            : current;
+
+        if (result.error && !isAuthSessionMissingError(result.error)) throw result.error;
+
+        if (!result.data.session) {
+            setSession(previous => previous?.access_token === rejectedAccessToken ? null : previous);
+        }
+        return result.data.session;
+    };
+
     // Sign Out
     const signOutUser = async (): Promise<AuthResult> => {
         const { error } = await supabase.auth.signOut();
@@ -99,6 +113,7 @@ export const AuthContextProvider = ({ children }: AuthProviderProps) => {
                 userId, 
                 isAuthLoading,
                 isAuthenticated,
+                recoverSession,
                 signUpNewUser, 
                 signInUser,
                 signInWithProvider,

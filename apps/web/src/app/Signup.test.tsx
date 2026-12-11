@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { AuthApiError, type AuthChangeEvent, type Session } from '@supabase/supabase-js'
+import { AuthApiError, AuthRetryableFetchError, type AuthChangeEvent, type Session } from '@supabase/supabase-js'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AppChromeProvider } from '@/context/AppChromeProvider'
@@ -17,6 +17,7 @@ const auth = vi.hoisted(() => ({
   signOut: vi.fn(),
   resetPasswordForEmail: vi.fn(),
   getSession: vi.fn(),
+  refreshSession: vi.fn(),
   onAuthStateChange: vi.fn<(
     callback: (event: AuthChangeEvent, session: Session | null) => void,
   ) => { data: { subscription: { unsubscribe: () => void } } }>(),
@@ -82,7 +83,7 @@ function renderAuth(path = '/signup') {
     </QueryClientProvider>,
   )
 
-  return { router, user }
+  return { router, user, queryClient }
 }
 
 async function enterEmail(user: ReturnType<typeof userEvent.setup>, address = email) {
@@ -98,6 +99,52 @@ async function submitPasswords(user: ReturnType<typeof userEvent.setup>, confirm
 
 const sharedPostPath = '/post/eb21134a-2e0c-46cf-85b0-c2b332922abd'
 const shareRecipient = { id: session.user.id, handle: 'listener', displayName: 'Listener', pfpUrl: null, bio: null }
+
+test('replaces a protected route with sign-in when its session can no longer be refreshed', async () => {
+  auth.getSession.mockResolvedValue({ data: { session }, error: null })
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(Response.json({ profile: shareRecipient }))
+    .mockResolvedValueOnce(Response.json({ error: 'Unauthorized' }, { status: 401 }))
+  auth.refreshSession.mockImplementation(async () => {
+    auth.onAuthStateChange.mock.calls[0][0]('SIGNED_OUT', null)
+    return { data: { session: null, user: null }, error: new AuthApiError('Session expired', 400, 'session_expired') }
+  })
+  const { router, queryClient } = renderAuth('/discover')
+  await screen.findByText('Discover Page')
+
+  await act(async () => { await queryClient.refetchQueries({ queryKey: ['onboarding-profile'] }) })
+
+  expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/signin')
+  expect(router.state.historyAction).toBe('REPLACE')
+  expect(auth.refreshSession).toHaveBeenCalledOnce()
+})
+
+test('lets a visitor retry after a temporary refresh failure and loads the profile with the renewed token', async () => {
+  auth.getSession.mockResolvedValue({ data: { session }, error: null })
+  vi.mocked(fetch)
+    .mockResolvedValueOnce(Response.json({ error: 'Unauthorized' }, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ error: 'Unauthorized' }, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ profile: shareRecipient }))
+  const renewedSession = { ...session, access_token: 'renewed-test-token' }
+  auth.refreshSession
+    .mockResolvedValueOnce({ data: { session: null }, error: new AuthRetryableFetchError('Unavailable', 503) })
+    .mockImplementationOnce(async () => {
+      auth.onAuthStateChange.mock.calls[0][0]('TOKEN_REFRESHED', renewedSession)
+      return { data: { session: renewedSession }, error: null }
+    })
+  const { router, user } = renderAuth('/discover')
+
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+
+  expect(await screen.findByText('Discover Page')).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/discover')
+  expect(vi.mocked(fetch).mock.calls.map(([, init]) => new Headers(init?.headers).get('Authorization'))).toEqual([
+    `Bearer ${session.access_token}`,
+    `Bearer ${session.access_token}`,
+    `Bearer ${renewedSession.access_token}`,
+  ])
+})
 
 function mockSharedPostRequests(hasProfile: boolean) {
   const request = vi.fn<typeof fetch>(async (input, init) => {

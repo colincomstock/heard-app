@@ -7,6 +7,16 @@ type OnboardingProfile = Omit<ProfileCore, 'pfpUrl'> & {
 
 type ProfileInput = Pick<ProfileCore, 'handle' | 'displayName'>;
 
+export class OnboardingProfileError extends Error {
+    readonly status: number;
+
+    constructor(status: number) {
+        super('Could not load your profile.');
+        this.name = 'OnboardingProfileError';
+        this.status = status;
+    }
+}
+
 export class CreateProfileError extends Error {
     readonly code?: string;
 
@@ -27,7 +37,7 @@ export async function getOnboardingProfile(
     });
 
     if (!response.ok) {
-        throw new Error('Could not load your profile.');
+        throw new OnboardingProfileError(response.status);
     }
     return response.json();
 }
