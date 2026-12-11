@@ -174,6 +174,7 @@ export default function Saved() {
                 <PostViewer
                     posts={likedPosts}
                     initialPostId={selectedPostId}
+                    animateEntrance
                     onClose={closePost}
                     returnFocus={returnFocus}
                     pagination={{

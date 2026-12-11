@@ -157,6 +157,7 @@ export default function Profile() {
                     key={selectedPost.id}
                     posts={posts}
                     initialPostId={selectedPost.id}
+                    animateEntrance={fromProfileList}
                     onClose={closePost}
                     returnFocus={returnFocus}
                 />

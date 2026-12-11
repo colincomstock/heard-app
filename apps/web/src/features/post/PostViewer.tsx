@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Link2, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Volume2, VolumeX } from 'lucide-react';
 import type { PostViewerData } from '@heard/types';
 import { Spinner } from '@/components/ui/spinner';
 import { useAudioPlayer } from '@/context/useAudioPlayer';
@@ -11,6 +11,8 @@ import styles from './PostViewer.module.css';
 type PostViewerProps = {
     posts: PostViewerData[];
     initialPostId: string;
+    animateEntrance?: boolean;
+    standaloneTitle?: string;
     onClose: () => void;
     returnFocus?: () => HTMLElement | null;
     pagination?: {
@@ -21,13 +23,14 @@ type PostViewerProps = {
     };
 };
 
-export default function PostViewer({ posts, initialPostId, onClose, returnFocus, pagination }: PostViewerProps) {
+export default function PostViewer({ posts, initialPostId, animateEntrance = false, standaloneTitle, onClose, returnFocus, pagination }: PostViewerProps) {
     const [position, setPosition] = useState(() => ({
         id: initialPostId,
         index: Math.max(0, posts.findIndex(post => post.id === initialPostId)),
     }));
-    const [share, setShare] = useState<{ id: string; copied: boolean }>();
     const feedRef = useRef<HTMLDivElement>(null);
+    const viewerRef = useRef<HTMLElement>(null);
+    const isClosing = useRef(false);
     const lastSlideRef = useRef<HTMLDivElement>(null);
     const aligned = useRef(false);
     const { isMuted, setMuted, play, pause } = useAudioPlayer();
@@ -38,27 +41,35 @@ export default function PostViewer({ posts, initialPostId, onClose, returnFocus,
     const activeId = activePost?.id;
     const previewUrl = activePost?.track.songPreviewUrl;
     const { hasNextPage, isFetching, hasError, loadMore } = pagination ?? {};
-    const postUrl = activeId && new URL(`/post/${encodeURIComponent(activeId)}`, window.location.origin).href;
 
-    const copyLink = useCallback(async () => {
-        if (!activeId || !postUrl) return;
-        try {
-            await navigator.clipboard.writeText(postUrl);
-            setShare({ id: activeId, copied: true });
-        } catch {
-            setShare({ id: activeId, copied: false });
+    const closeViewer = useCallback(() => {
+        if (isClosing.current) return;
+        isClosing.current = true;
+
+        const viewer = viewerRef.current;
+        const [entrance] = viewer?.getAnimations?.() ?? [];
+        if (!viewer || !entrance) {
+            onClose();
+            return;
         }
-    }, [activeId, postUrl]);
+
+        entrance.reverse();
+        const finishClose = () => {
+            if (viewer.isConnected) onClose();
+        };
+        // The animation can be canceled if the device switches to reduced motion.
+        void entrance.finished.then(finishClose, finishClose);
+    }, [onClose]);
 
     useLayoutEffect(() => {
         setHeaderOverride({
             visible: true,
-            title: 'posts',
+            ...(standaloneTitle === undefined ? {} : { title: standaloneTitle, image: null }),
             left: {
                 id: 'back-to-posts',
                 label: 'Close post viewer',
                 icon: <ArrowLeft />,
-                onClick: onClose,
+                onClick: closeViewer,
             },
             right: [
                 {
@@ -67,16 +78,9 @@ export default function PostViewer({ posts, initialPostId, onClose, returnFocus,
                     icon: isMuted ? <VolumeX /> : <Volume2 />,
                     onClick: () => setMuted(!isMuted),
                 },
-                {
-                    id: 'copy-post-link',
-                    label: 'Copy post link',
-                    icon: <Link2 />,
-                    onClick: () => void copyLink(),
-                    disabled: !activeId,
-                },
             ],
         });
-    }, [activeId, copyLink, isMuted, onClose, setHeaderOverride, setMuted]);
+    }, [closeViewer, isMuted, setHeaderOverride, setMuted, standaloneTitle]);
 
     useLayoutEffect(() => {
         return () => setHeaderOverride(null);
@@ -143,27 +147,21 @@ export default function PostViewer({ posts, initialPostId, onClose, returnFocus,
 
     return createPortal(
         <section
-            className={styles.viewer}
+            ref={viewerRef}
+            className={animateEntrance ? `${styles.viewer} ${styles.slideIn}` : styles.viewer}
             aria-label="Post viewer"
         >
-            {share && share.id === activeId && (
-                <div className={styles.shareStatus} role="status">
-                    {share.copied ? 'Link copied' : (
-                        <input aria-label="Post link" readOnly value={postUrl || ''} onFocus={event => event.currentTarget.select()} />
-                    )}
-                </div>
-            )}
             <div className={styles.feed} ref={feedRef} tabIndex={0} role="region" aria-label="Post feed"
                 onScroll={event => updateVisiblePost(event.currentTarget)}
                 onKeyDown={event => {
-                    if (event.key === 'Escape' && event.target === event.currentTarget) onClose();
+                    if (event.key === 'Escape' && event.target === event.currentTarget) closeViewer();
                 }}
             >
                 {posts.map((post, index) => (
                     <div key={post.id} className={styles.slide} inert={index !== activeIndex}
                         aria-hidden={index !== activeIndex || undefined}
                     >
-                        <Post {...post} inViewer />
+                        <Post {...post} inViewer deferArtwork={Math.abs(index - activeIndex) > 1} />
                         {index === posts.length - 1 && <div ref={lastSlideRef} className={styles.loadMore} />}
                     </div>
                 ))}

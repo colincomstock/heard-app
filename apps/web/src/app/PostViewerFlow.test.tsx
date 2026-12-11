@@ -6,6 +6,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AppChromeProvider } from '@/context/AppChromeProvider';
 import { AuthContext } from '@/context/AuthContext';
+import headerStyles from '@/features/navigation/AppHeader.module.css';
+import viewerStyles from '@/features/post/PostViewer.module.css';
 import { router as appRouter } from './router';
 
 vi.mock('@/lib/supabaseClient', () => ({ supabase: {}, createPasswordRecoveryClient: vi.fn() }));
@@ -14,7 +16,7 @@ vi.mock('@/context/useAudioPlayer', () => ({ useAudioPlayer: () => audio }));
 
 const createdAt = '2026-10-20T10:00:00Z';
 const profile: ProfileFull = {
-    id: 'user-id', displayName: 'Listener', handle: 'listener', pfpUrl: '',
+    id: 'user-id', displayName: 'Listener', handle: 'listener', pfpUrl: 'https://images.example.invalid/listener.png',
     bio: null, isPrivate: false, postCount: 3, followerCount: 0, followingCount: 0,
     createdAt, updatedAt: createdAt, topGenres: [],
 };
@@ -22,7 +24,8 @@ const posts: PostViewerData[] = ['One', 'Two', 'Three'].map((title, index) => ({
     id: `00000000-0000-0000-0000-00000000000${index + 1}`, trackId: title, caption: null,
     visibility: 'public', likedByMe: true, likeCount: 1, commentCount: 0, createdAt, updatedAt: createdAt, profile,
     track: {
-        id: title, title, artistName: 'Artist', artistNames: ['Artist'], coverUrl: null, album: null,
+        id: title, title, artistName: 'Artist', artistNames: ['Artist'],
+        coverUrl: `https://images.example.invalid/${title}.jpg`, album: null,
         appleBgColor: '#27272a', appleTextColor1: '#ffffff', appleTextColor2: '#ffffff',
         appleTextColor3: '#ffffff', appleTextColor4: '#ffffff', appleMusicUrl: null, spotifyUrl: null,
         songPreviewUrl: `https://audio.example.invalid/${title}`, releaseDate: null, genres: [],
@@ -56,6 +59,7 @@ function renderApp(path: string) {
             <AuthContext.Provider value={{
                 session: null, accessToken: 'test-session', userId: profile.id,
                 isAuthLoading: false, isAuthenticated: true,
+                recoverSession: vi.fn(),
                 signUpNewUser: ok, signInUser: ok, signInWithProvider: ok, signOutUser: ok,
             }}>
                 <AppChromeProvider><RouterProvider router={router} /></AppChromeProvider>
@@ -86,16 +90,29 @@ function mockPostLists(getComments?: (url: URL) => Response) {
     return requestedPaths;
 }
 
-test('Saved opens at the selected post, copies the visible post and restores focus on close', async () => {
+test('Saved retains its header identity in the viewer and restores focus on close', async () => {
     const requestedPaths = mockPostLists();
     const { router, user } = renderApp('/saved');
     const openingCard = await screen.findByRole('button', { name: 'Open post: Two by Artist' });
     const savedList = screen.getByRole('heading', { name: "Listener's saved posts" }).parentElement?.parentElement?.parentElement;
     if (!savedList) throw new Error('Expected the Saved list to be mounted');
+    const banner = screen.getByRole('banner');
+    const header = within(banner);
+    const savedIcon = header.getByRole('img', { name: 'App Logo' }).getAttribute('src');
+    expect(banner.querySelector(`.${headerStyles.spacer}`)).toBeInTheDocument();
     savedList.scrollTop = 200;
     await user.click(openingCard);
     const viewer = await screen.findByRole('region', { name: 'Post viewer' });
-    const header = within(screen.getByRole('banner'));
+    expect(viewer).toHaveClass(viewerStyles.slideIn);
+    const [firstCover, selectedCover, nextCover] = within(viewer).getAllByAltText('Album cover');
+    expect(firstCover).not.toHaveAttribute('loading');
+    expect(selectedCover).not.toHaveAttribute('loading');
+    expect(selectedCover).toHaveAttribute('decoding', 'async');
+    expect(nextCover).not.toHaveAttribute('loading');
+    expect(header.getByRole('heading', { name: 'saved' })).toBeInTheDocument();
+    expect(header.getByRole('img', { name: 'App Logo' })).toHaveAttribute('src', savedIcon);
+    expect(banner.querySelector(`.${headerStyles.spacer}`)).toBeInTheDocument();
+    expect(header.queryByRole('button', { name: 'Copy post link' })).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/saved');
     expect(audio.play).toHaveBeenCalledWith(posts[1].track.songPreviewUrl, posts[1].id);
     expect(requestedPaths.filter(path => path.startsWith('/posts/'))).toEqual([]);
@@ -104,15 +121,29 @@ test('Saved opens at the selected post, copies the visible post and restores foc
     Object.defineProperty(feed, 'clientHeight', { value: 600 });
     fireEvent.scroll(feed, { target: { scrollTop: 1200 } });
     expect(audio.play).toHaveBeenLastCalledWith(posts[2].track.songPreviewUrl, posts[2].id);
+    expect(firstCover).toHaveAttribute('loading', 'lazy');
+    expect(selectedCover).not.toHaveAttribute('loading');
+    expect(nextCover).not.toHaveAttribute('loading');
     await user.click(header.getByRole('button', { name: 'Mute' }));
     expect(audio.setMuted).toHaveBeenCalledWith(true);
-    await user.click(header.getByRole('button', { name: 'Copy post link' }));
-    expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/post/${posts[2].id}`);
 
+    let finishAnimation!: () => void;
+    const finished = new Promise<void>(resolve => { finishAnimation = resolve; });
+    const reverse = vi.fn();
+    Object.defineProperty(viewer, 'getAnimations', { value: () => [{ reverse, finished }] });
     savedList.scrollTop = 216;
-    await user.click(header.getByRole('button', { name: 'Close post viewer' }));
+    const closeButton = header.getByRole('button', { name: 'Close post viewer' });
+    await user.click(closeButton);
+    await user.click(closeButton);
+    expect(reverse).toHaveBeenCalledTimes(1);
+    expect(viewer).toBeInTheDocument();
+    expect(openingCard).not.toHaveFocus();
+
+    await act(async () => finishAnimation());
     await waitFor(() => expect(openingCard).toHaveFocus());
     expect(header.getByRole('heading', { name: 'saved' })).toBeInTheDocument();
+    expect(header.getByRole('img', { name: 'App Logo' })).toBeInTheDocument();
+    expect(banner.querySelector(`.${headerStyles.spacer}`)).toBeInTheDocument();
     expect(savedList.scrollTop).toBe(200);
     expect(audio.pause).toHaveBeenLastCalledWith(posts[2].id);
     expect(requestedPaths.filter(path => path.startsWith('/posts/'))).toEqual([]);
@@ -173,11 +204,18 @@ test('Profile keeps the entry URL on scroll and restores the mounted list on Bac
     await user.click(openingCard);
     const entryPath = `/profile/post/${posts[1].id}`;
     expect(router.state.location.pathname).toBe(entryPath);
-    const feed = await screen.findByRole('region', { name: 'Post feed' });
+    const viewer = await screen.findByRole('region', { name: 'Post viewer' });
+    expect(viewer).toHaveClass(viewerStyles.slideIn);
+    const feed = within(viewer).getByRole('region', { name: 'Post feed' });
     Object.defineProperty(feed, 'clientHeight', { value: 600 });
     fireEvent.scroll(feed, { target: { scrollTop: 0 } });
     expect(audio.play).toHaveBeenLastCalledWith(posts[0].track.songPreviewUrl, posts[0].id);
     expect(router.state.location.pathname).toBe(entryPath);
+    const header = within(screen.getByRole('banner'));
+    expect(header.getByRole('heading', { name: '@listener' })).toBeInTheDocument();
+    const avatar = header.getByRole('img', { name: 'App Logo' });
+    expect(avatar).toHaveAttribute('src', profile.pfpUrl);
+    expect(avatar).toHaveClass(headerStyles.pfp);
 
     await act(() => router.navigate(-1));
     expect(router.state.location.pathname).toBe('/profile');
@@ -206,7 +244,10 @@ test('bottom navigation keeps the last tab selected on standalone posts', async 
     expect(navigation.getByRole('link', { name: 'Saved', current: 'page' })).toBeInTheDocument();
 
     await act(() => router.navigate(`/post/${posts[1].id}`));
-    await screen.findByRole('region', { name: 'Post viewer' });
+    expect(await screen.findByRole('region', { name: 'Post viewer' })).not.toHaveClass(viewerStyles.slideIn);
+    const header = within(screen.getByRole('banner'));
+    expect(header.getByRole('heading', { name: 'posts' })).toBeInTheDocument();
+    expect(header.queryByRole('img', { name: 'App Logo' })).not.toBeInTheDocument();
     expect(navigation.getByRole('link', { name: 'Saved', current: true })).toBeInTheDocument();
 
     await user.click(navigation.getByRole('link', { name: 'Discover' }));

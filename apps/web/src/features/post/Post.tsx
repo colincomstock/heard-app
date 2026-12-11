@@ -19,7 +19,10 @@ import { useUnlikePost } from './hooks/useUnlikePost'
 import pfpPlaceholder from '@/assets/profile-picture-icon.png'
 import CommentDrawer from '../comments/CommentDrawer'
 
-export default function Post({ inViewer = false, ...post }: PostViewerData & { inViewer?: boolean }) {
+export default function Post({ inViewer = false, deferArtwork = false, ...post }: PostViewerData & {
+    inViewer?: boolean;
+    deferArtwork?: boolean;
+}) {
     
     // Audio player context
     const {
@@ -104,7 +107,15 @@ export default function Post({ inViewer = false, ...post }: PostViewerData & { i
                     <div className={styles.songArea}>
                         <div className={styles.songCardInner}>
                             <div className={styles.albumCoverContainer}>
-                                {post.track.coverUrl && <img src={post.track.coverUrl} alt="Album cover" className={`${styles.albumCover} ${derivedColors.isLight ? '' : styles.albumCoverDark}`} />}
+                                {post.track.coverUrl && (
+                                    <img
+                                        src={post.track.coverUrl}
+                                        alt="Album cover"
+                                        loading={deferArtwork ? 'lazy' : undefined}
+                                        decoding={inViewer ? 'async' : undefined}
+                                        className={`${styles.albumCover} ${derivedColors.isLight ? '' : styles.albumCoverDark}`}
+                                    />
+                                )}
                                 {previewUrl && <div className={styles.appleMusicAttr}>
                                     <span>Preview provided by Apple Music</span>
                                 </div>}
@@ -187,7 +198,13 @@ export default function Post({ inViewer = false, ...post }: PostViewerData & { i
                                 </div>
                         </div>
                         <div className={`${styles.userTextPost} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`}>
-                            <img src={post.profile.pfpUrl || pfpPlaceholder} alt="User profile picture" className={styles.userTextPostPfp} />
+                            <img
+                                src={post.profile.pfpUrl || pfpPlaceholder}
+                                alt="User profile picture"
+                                loading={deferArtwork ? 'lazy' : undefined}
+                                decoding={inViewer ? 'async' : undefined}
+                                className={styles.userTextPostPfp}
+                            />
                             <div className={styles.userNameTimeAgo}>
                                 <span className={styles.username}>{post.profile.displayName}</span>
                                 <span className={styles.postTime}>{timeAgo(post.createdAt)}</span>
