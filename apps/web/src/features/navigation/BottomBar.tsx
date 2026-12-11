@@ -29,7 +29,7 @@ export default function BottomBar({ onOpenNewPostDrawer }: BottomBarProps) {
     }
 
     return (
-        <nav className={styles.bottomBar} aria-label="Main navigation">
+        <nav className={`${styles.bottomBar} ${styles.glassBlur}`} aria-label="Main navigation">
             <Link to="/" aria-label="Queue" aria-current={tabStatus('/')} className={styles.button}>
                 <img src={queueIcon} alt="" className={styles.buttonImg} />
                 <span>queue</span>
