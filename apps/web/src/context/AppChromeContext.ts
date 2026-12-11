@@ -24,7 +24,7 @@ export type AppChromeContextValue = {
     header: HeaderConfig;
     setHeader: (header: HeaderConfig) => void;
     resetHeader: () => void;
-    setHeaderOverride: (header: HeaderConfig | null) => void;
+    setHeaderOverride: (header: Partial<HeaderConfig> | null) => void;
     bottomBarVisible: boolean;
     setBottomBarVisible: (visible: boolean) => void;
 };

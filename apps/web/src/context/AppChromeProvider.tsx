@@ -4,7 +4,7 @@ import { AppChromeContext, defaultHeader, type HeaderConfig } from './AppChromeC
 // The AppChromeProvider component provides the AppChromeContext to its children, allowing them to access and modify the app's header configuration.
 export function AppChromeProvider({ children }: { children: ReactNode }) {
     const [header, setHeaderState] = useState<HeaderConfig>(defaultHeader);
-    const [headerOverride, setHeaderOverride] = useState<HeaderConfig | null>(null);
+    const [headerOverride, setHeaderOverride] = useState<Partial<HeaderConfig> | null>(null);
     const [bottomBarVisible, setBottomBarVisible] = useState<boolean>(true);
 
     // Function to set the header configuration, limiting the right actions to a maximum of 2
@@ -23,7 +23,7 @@ export function AppChromeProvider({ children }: { children: ReactNode }) {
     // Memoize the context value to prevent unnecessary re-renders of consumers
     const value = useMemo(
         () => ({
-            header: headerOverride ?? header,
+            header: headerOverride ? { ...header, ...headerOverride } : header,
             setHeader,
             resetHeader,
             setHeaderOverride,

@@ -30,7 +30,7 @@ export default function PostDetails() {
 
     if (postQuery.data) {
         return <PostViewer key={postId} posts={[postQuery.data]} initialPostId={postQuery.data.id}
-            onClose={closePost} />;
+            standaloneTitle="posts" onClose={closePost} />;
     }
 
     return (
