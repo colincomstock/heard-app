@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AppChromeProvider } from '@/context/AppChromeProvider';
 import { AuthContext } from '@/context/AuthContext';
 import headerStyles from '@/features/navigation/AppHeader.module.css';
+import postStyles from '@/features/post/Post.module.css';
 import viewerStyles from '@/features/post/PostViewer.module.css';
 import { router as appRouter } from './router';
 
@@ -96,6 +97,8 @@ test('Saved retains its header identity in the viewer and restores focus on clos
     const requestedPaths = mockPostLists();
     const { router, user } = renderApp('/saved');
     const openingCard = await screen.findByRole('button', { name: 'Open post: Two by Artist' });
+    expect(openingCard.parentElement?.style.getPropertyValue('--glass-backdrop-image')).toContain('data:image/svg+xml');
+    expect(openingCard.parentElement?.querySelector(`.${postStyles.layeredGlass}`)).toBeInTheDocument();
     const savedList = screen.getByRole('heading', { name: "Listener's saved posts" }).parentElement?.parentElement?.parentElement;
     if (!savedList) throw new Error('Expected the Saved list to be mounted');
     const banner = screen.getByRole('banner');
@@ -183,14 +186,18 @@ test('a fast jump during the viewer entrance lands on a rendered post', async ()
         expect(covers).toHaveLength(3);
         expect(covers[2]).toHaveAttribute('fetchpriority', 'low');
         expect(covers[2]).not.toHaveAttribute('loading');
-        expect(feed.children[0].querySelectorAll('.glass-area')).toHaveLength(4);
+        expect(feed.children[0].querySelectorAll(`.${postStyles.layeredGlass}.glass-area`)).toHaveLength(4);
 
         Object.defineProperty(feed, 'clientHeight', { value: 600 });
         fireEvent.scroll(feed, { target: { scrollTop: 1200 } });
         expect(viewer.getByRole('img', { name: 'Album cover' })).toBe(covers[2]);
         expect(covers[2]).toHaveAttribute('fetchpriority', 'high');
         const activeSlide = feed.children[2];
-        expect(activeSlide.querySelectorAll('.glass-area-light-bg')).toHaveLength(4);
+        expect(activeSlide.querySelectorAll(`.${postStyles.layeredGlass}.glass-area-light-bg`)).toHaveLength(4);
+        const frame = activeSlide.querySelector<HTMLElement>(`.${postStyles.postFrame}`);
+        expect(frame?.style.getPropertyValue('--glass-backdrop-image')).toContain('data:image/svg+xml');
+        const glass = activeSlide.querySelector<HTMLElement>(`.${postStyles.layeredGlass}`);
+        expect(glass?.style.getPropertyValue('--glass-backdrop-position')).not.toBe('');
 
         await act(async () => finishEntrance());
         expect(viewer.getAllByAltText('Album cover')).toHaveLength(3);

@@ -18,6 +18,7 @@ import { useLikePost } from './hooks/useLikePost'
 import { useUnlikePost } from './hooks/useUnlikePost'
 import pfpPlaceholder from '@/assets/profile-picture-icon.png'
 import CommentDrawer from '../comments/CommentDrawer'
+import { usePostGlassBackdrop } from './hooks/usePostGlassBackdrop'
 
 export default function Post({ inViewer = false, artworkPriority, ...post }: PostViewerData & {
     inViewer?: boolean;
@@ -50,14 +51,14 @@ export default function Post({ inViewer = false, artworkPriority, ...post }: Pos
     const likeCount = Math.max(0, post.likeCount + Number(likedByMe) - Number(post.likedByMe));
     const previewUrl = post.track.songPreviewUrl;
     const derivedColors = derivePostColors(post.track.appleBgColor, post.track.genres[0]?.badgeColor ?? post.track.appleBgColor);
-    const glassClass = derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area';
+    const { cardRef, backdropImage } = usePostGlassBackdrop(derivedColors.bgColor, post.track.genres.length + 3);
+    const glassClass = `${styles.layeredGlass} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`;
 
     function handlePlayPauseClick() {
         if (previewUrl) void toggle(previewUrl, post.id).catch(console.error);
     }
 
     // Refs and IntersectionObserver to handle auto-play/pause when the post is in view
-    const cardRef = useRef<HTMLDivElement>(null);
     const inViewRef = useRef(false);
     
     useEffect(() => {
@@ -84,7 +85,7 @@ export default function Post({ inViewer = false, artworkPriority, ...post }: Pos
 
         observer.observe(card)
         return () => observer.disconnect()
-    }, [inViewer, post.id, previewUrl, play, pause])
+    }, [cardRef, inViewer, post.id, previewUrl, play, pause])
 
 
     return (
@@ -94,6 +95,7 @@ export default function Post({ inViewer = false, artworkPriority, ...post }: Pos
                 style={
                     { 
                         '--applebgColor': derivedColors.bgColor,
+                        '--glass-backdrop-image': backdropImage,
                         '--bgColorBorder': derivedColors.border,
                         '--appleTextColor1': post.track.appleTextColor1,
                         '--appleTextColor2': post.track.appleTextColor2,

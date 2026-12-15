@@ -160,6 +160,22 @@ function normalizeHexColor(input: string): string | null {
     return null;
 }
 
+export function createBrightenedPostBackdrop(background: string): string {
+    const { r, g, b } = hexToRgb(normalizeHexColor(background) ?? FALLBACK.bgColor);
+    const channels = [r, g, b];
+    const brightness = 1.2;
+    const edgeShade = 0.11;
+    // Add a stop wherever a brightened channel drops below the clipping ceiling.
+    const clippingStops = channels.map(channel => (1 - 255 / (channel * brightness)) / edgeShade)
+        .filter(offset => offset > 0 && offset < 1);
+    const stops = [0, ...clippingStops.sort((first, second) => first - second), 1].map(offset => {
+        const color = channels.map(channel => Math.min(255, Math.round(channel * (1 - edgeShade * offset) * brightness)));
+        return `<stop offset="${offset}" stop-color="rgb(${color.join(',')})"/>`;
+    }).join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100" preserveAspectRatio="none"><radialGradient id="shade" r="0.70710678">${stops}</radialGradient><rect width="100" height="100" fill="url(#shade)"/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
 // Converts hex to RGB
 function hexToRgb(hex: string): Rgb{
     const r = parseInt(hex.slice(1, 3), 16);
