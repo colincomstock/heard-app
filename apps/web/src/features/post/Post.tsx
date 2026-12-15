@@ -1,4 +1,5 @@
 import styles from './Post.module.css'
+import glassStyles from './PostGlass.module.css'
 import { useState, useEffect, useRef } from 'react'
 import timeAgo from '../../lib/utils'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '../../components/ui/drawer'
@@ -51,8 +52,9 @@ export default function Post({ inViewer = false, artworkPriority, ...post }: Pos
     const likeCount = Math.max(0, post.likeCount + Number(likedByMe) - Number(post.likedByMe));
     const previewUrl = post.track.songPreviewUrl;
     const derivedColors = derivePostColors(post.track.appleBgColor, post.track.genres[0]?.badgeColor ?? post.track.appleBgColor);
-    const { cardRef, backdropImage } = usePostGlassBackdrop(derivedColors.bgColor, post.track.genres.length + 3);
-    const glassClass = `${styles.layeredGlass} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`;
+    const genreKeys = JSON.stringify(post.track.genres.map(genre => genre.name));
+    const { cardRef, backdropImage } = usePostGlassBackdrop(derivedColors.bgColor, genreKeys);
+    const glassClass = `${glassStyles.layeredGlass} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`;
 
     function handlePlayPauseClick() {
         if (previewUrl) void toggle(previewUrl, post.id).catch(console.error);
@@ -109,7 +111,7 @@ export default function Post({ inViewer = false, artworkPriority, ...post }: Pos
                 <div className={`${styles.postCard} ${derivedColors.isLight ? styles.postCardLight : styles.postCardDark}`} ref={cardRef}>
                     <div className={styles.songArea}>
                         <div className={styles.songCardInner}>
-                            <div className={styles.albumCoverContainer}>
+                            <div className={styles.albumCoverContainer} data-glass-layout>
                                 {post.track.coverUrl && (
                                     <img
                                         key={post.track.coverUrl}
@@ -126,7 +128,7 @@ export default function Post({ inViewer = false, artworkPriority, ...post }: Pos
                                     <span>Preview provided by Apple Music</span>
                                 </div>}
                             </div>
-                            <div className={styles.songMetaArea}>
+                            <div className={styles.songMetaArea} data-glass-layout>
                                 <div className={styles.songMetaListen}>
                                     <div className={styles.songText}>
                                         <span className={`${styles.trackTitle} single-line-clamp`}>{post.track.title}</span>
@@ -188,7 +190,7 @@ export default function Post({ inViewer = false, artworkPriority, ...post }: Pos
                             <div className={styles.postSpacer}></div>
                         </div>
                     </div>
-                    <div className={styles.userPostArea}>
+                    <div className={styles.userPostArea} data-glass-layout>
                         <div className={styles.userInfoMetadata}>
                                 <div className={styles.postGenreBadges}>
                                     {post.track.genres.map((genre) => (

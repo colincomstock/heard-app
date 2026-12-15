@@ -8,6 +8,7 @@ import { AppChromeProvider } from '@/context/AppChromeProvider';
 import { AuthContext } from '@/context/AuthContext';
 import headerStyles from '@/features/navigation/AppHeader.module.css';
 import postStyles from '@/features/post/Post.module.css';
+import glassStyles from '@/features/post/PostGlass.module.css';
 import viewerStyles from '@/features/post/PostViewer.module.css';
 import { router as appRouter } from './router';
 
@@ -69,7 +70,7 @@ function renderApp(path: string) {
             </AuthContext.Provider>
         </QueryClientProvider>,
     );
-    return { router, user };
+    return { router, user, client };
 }
 
 function mockPostLists(getComments?: (url: URL) => Response, getLiked?: (url: URL) => Response | Promise<Response>) {
@@ -98,7 +99,7 @@ test('Saved retains its header identity in the viewer and restores focus on clos
     const { router, user } = renderApp('/saved');
     const openingCard = await screen.findByRole('button', { name: 'Open post: Two by Artist' });
     expect(openingCard.parentElement?.style.getPropertyValue('--glass-backdrop-image')).toContain('data:image/svg+xml');
-    expect(openingCard.parentElement?.querySelector(`.${postStyles.layeredGlass}`)).toBeInTheDocument();
+    expect(openingCard.parentElement?.querySelector(`.${glassStyles.layeredGlass}`)).toBeInTheDocument();
     const savedList = screen.getByRole('heading', { name: "Listener's saved posts" }).parentElement?.parentElement?.parentElement;
     if (!savedList) throw new Error('Expected the Saved list to be mounted');
     const banner = screen.getByRole('banner');
@@ -186,17 +187,17 @@ test('a fast jump during the viewer entrance lands on a rendered post', async ()
         expect(covers).toHaveLength(3);
         expect(covers[2]).toHaveAttribute('fetchpriority', 'low');
         expect(covers[2]).not.toHaveAttribute('loading');
-        expect(feed.children[0].querySelectorAll(`.${postStyles.layeredGlass}.glass-area`)).toHaveLength(4);
+        expect(feed.children[0].querySelectorAll(`.${glassStyles.layeredGlass}.glass-area`)).toHaveLength(4);
 
         Object.defineProperty(feed, 'clientHeight', { value: 600 });
         fireEvent.scroll(feed, { target: { scrollTop: 1200 } });
         expect(viewer.getByRole('img', { name: 'Album cover' })).toBe(covers[2]);
         expect(covers[2]).toHaveAttribute('fetchpriority', 'high');
         const activeSlide = feed.children[2];
-        expect(activeSlide.querySelectorAll(`.${postStyles.layeredGlass}.glass-area-light-bg`)).toHaveLength(4);
+        expect(activeSlide.querySelectorAll(`.${glassStyles.layeredGlass}.glass-area-light-bg`)).toHaveLength(4);
         const frame = activeSlide.querySelector<HTMLElement>(`.${postStyles.postFrame}`);
         expect(frame?.style.getPropertyValue('--glass-backdrop-image')).toContain('data:image/svg+xml');
-        const glass = activeSlide.querySelector<HTMLElement>(`.${postStyles.layeredGlass}`);
+        const glass = activeSlide.querySelector<HTMLElement>(`.${glassStyles.layeredGlass}`);
         expect(glass?.style.getPropertyValue('--glass-backdrop-position')).not.toBe('');
 
         await act(async () => finishEntrance());
@@ -205,6 +206,30 @@ test('a fast jump during the viewer entrance lands on a rendered post', async ()
         if (animations) Object.defineProperty(HTMLElement.prototype, 'getAnimations', animations);
         else Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations');
     }
+});
+
+test('the viewer aligns a replacement genre pill when the number of genres stays the same', async () => {
+    mockPostLists();
+    const { user, client } = renderApp('/saved');
+    await user.click(await screen.findByRole('button', { name: 'Open post: Two by Artist' }));
+    const viewer = within(await screen.findByRole('region', { name: 'Post viewer' }));
+    const slide = within(viewer.getByRole('region', { name: 'Post feed' }).children[1] as HTMLElement);
+    const oldPill = slide.getByText('Rock').parentElement;
+    const updatedPost = {
+        ...posts[1],
+        track: { ...posts[1].track, genres: [{ id: 'jazz', name: 'Jazz', slug: 'jazz', badgeColor: '#4273aa' }] },
+    };
+    act(() => {
+        client.setQueryData(['liked', profile.id], {
+            pages: [{ likedPosts: [posts[0], updatedPost, posts[2]], nextCursor: null }],
+            pageParams: [null],
+        });
+    });
+
+    const newPill = (await slide.findByText('Jazz')).parentElement;
+    expect(oldPill).not.toBeInTheDocument();
+    expect(newPill).toHaveClass(glassStyles.layeredGlass);
+    expect(newPill).toHaveStyle({ '--glass-backdrop-position': '0px 0px' });
 });
 
 test('the viewer begins loading Saved before the last slide and keeps the last loaded post visible', async () => {

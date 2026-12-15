@@ -19,35 +19,6 @@
   height: 100%;
 }
 
-.layeredGlass:global(.glass-area),
-.layeredGlass:global(.glass-area-light-bg) {
-  position: relative;
-  isolation: isolate;
-  background: none;
-  box-shadow: none;
-  border-color: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.layeredGlass::before {
-  content: '';
-  position: absolute;
-  /* The parent keeps its 1px border for layout. Cover its full border box. */
-  inset: -1px;
-  z-index: -1;
-  border-radius: inherit;
-  background-color: var(--applebgColor);
-  background-image: var(--glass-gradient), var(--glass-backdrop-image);
-  background-size: auto, var(--glass-backdrop-size, 100% 100%);
-  background-origin: padding-box, border-box;
-  background-position: 0 0, var(--glass-backdrop-position, center);
-  background-repeat: no-repeat;
-  box-shadow: var(--glass-shadow);
-  border: 1px solid var(--glass-border);
-  pointer-events: none;
-}
-
 .iconButton {
   background: transparent;
   border: 0;

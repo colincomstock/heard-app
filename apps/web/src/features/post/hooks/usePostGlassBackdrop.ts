@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { createBrightenedPostBackdrop } from '@/lib/colors';
-import styles from '../Post.module.css';
+import styles from '../PostGlass.module.css';
 
-export function usePostGlassBackdrop(background: string, surfaceCount = 1) {
+export function usePostGlassBackdrop(background: string, surfaceKey?: string) {
     const cardRef = useRef<HTMLDivElement>(null);
     const backdropImage = useMemo(() => createBrightenedPostBackdrop(background), [background]);
 
@@ -30,10 +30,10 @@ export function usePostGlassBackdrop(background: string, surfaceCount = 1) {
         const observer = new ResizeObserver(alignBackdrop);
         observer.observe(card);
         surfaces.forEach(surface => observer.observe(surface));
-        card.querySelectorAll(`.${styles.albumCoverContainer}, .${styles.songMetaArea}, .${styles.userPostArea}`)
-            .forEach(area => observer.observe(area));
+        // These regions can move a glass surface without resizing the surface itself.
+        card.querySelectorAll('[data-glass-layout]').forEach(region => observer.observe(region));
         return () => observer.disconnect();
-    }, [surfaceCount]);
+    }, [surfaceKey]);
 
     return { cardRef, backdropImage };
 }

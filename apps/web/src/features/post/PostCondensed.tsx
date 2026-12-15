@@ -1,5 +1,5 @@
 import styles from './PostCondensed.module.css';
-import postStyles from './Post.module.css';
+import glassStyles from './PostGlass.module.css';
 import { ArrowUpRight } from "lucide-react";
 import { Heart } from 'lucide-react';
 import { MessageCircleMore } from 'lucide-react';
@@ -67,7 +67,7 @@ export default function PostCondensed(post: PostViewerData & { onOpen: () => voi
                     </div>
                 </div>
             </div>
-            <div className={`${styles.userTextPost} ${postStyles.layeredGlass} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`}>
+            <div className={`${styles.userTextPost} ${glassStyles.layeredGlass} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`}>
                 <img src={post.profile.pfpUrl || pfpPlaceholder} alt="User profile picture" className={styles.userTextPostPfp} />
                 <div className={styles.userTextPostContent}>
                     <div className={styles.userNameTimeAgo}>
