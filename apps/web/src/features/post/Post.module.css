@@ -274,13 +274,47 @@
 }
 
 
+.genreScroller {
+  min-width: 0;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  --genre-fade-width: min(1.25rem, 25%);
+}
+
+.userInfoMetadata:has(.genreScroller:focus-visible) {
+  outline: 2px solid var(--appleTextColor2);
+  outline-offset: 2px;
+}
+
+.genreScroller[data-fade-left] {
+  --genre-fade-left: transparent;
+  --genre-fade-left-stop: var(--genre-fade-width);
+}
+
+.genreScroller[data-fade-right] {
+  --genre-fade-right: transparent;
+  --genre-fade-right-stop: calc(100% - var(--genre-fade-width));
+}
+
+.genreScroller:is([data-fade-left], [data-fade-right]) {
+  mask-image: linear-gradient(to right,
+    var(--genre-fade-left, black),
+    black var(--genre-fade-left-stop, 0%),
+    black var(--genre-fade-right-stop, 100%),
+    var(--genre-fade-right, black)
+  );
+}
+
 .postGenreBadges {
   display: flex;
-  flex-direction: row;
+  width: max-content;
   gap: 0.5rem;
 }
 
 .indvBadge {
+  flex: none;
+  white-space: nowrap;
   border-radius: 5rem;
   font-weight: 500;
   font-size: 0.825rem;

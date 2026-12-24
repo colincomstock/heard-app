@@ -1,6 +1,6 @@
 import styles from './Post.module.css'
 import glassStyles from './PostGlass.module.css'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import timeAgo from '../../lib/utils'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '../../components/ui/drawer'
 import type { PostViewerData } from '@heard/types'
@@ -20,6 +20,14 @@ import { useUnlikePost } from './hooks/useUnlikePost'
 import pfpPlaceholder from '@/assets/profile-picture-icon.png'
 import CommentDrawer from '../comments/CommentDrawer'
 import { usePostGlassBackdrop } from './hooks/usePostGlassBackdrop'
+
+function updateGenreOverflow(scroller: HTMLDivElement) {
+    const maxScrollLeft = scroller.scrollWidth - scroller.clientWidth;
+    // The widths are integers, but scrollLeft can be fractional at either edge.
+    scroller.toggleAttribute('data-fade-left', maxScrollLeft > 0 && scroller.scrollLeft > 0.5);
+    scroller.toggleAttribute('data-fade-right', maxScrollLeft > 0 && Math.ceil(scroller.scrollLeft) < maxScrollLeft);
+    scroller.tabIndex = maxScrollLeft > 0 ? 0 : -1;
+}
 
 export default function Post({ inViewer = false, artworkPriority, ...post }: PostViewerData & {
     inViewer?: boolean;
@@ -55,6 +63,22 @@ export default function Post({ inViewer = false, artworkPriority, ...post }: Pos
     const genreKeys = JSON.stringify(post.track.genres.map(genre => genre.name));
     const { cardRef, backdropImage } = usePostGlassBackdrop(derivedColors.bgColor, genreKeys);
     const glassClass = `${glassStyles.layeredGlass} ${derivedColors.isLight ? 'glass-area-light-bg' : 'glass-area'}`;
+    const genreScrollerRef = useRef<HTMLDivElement>(null);
+    const genreRowRef = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        const scroller = genreScrollerRef.current;
+        const row = genreRowRef.current;
+        if (!scroller || !row) return;
+
+        updateGenreOverflow(scroller);
+        if (typeof ResizeObserver === 'undefined') return;
+
+        const observer = new ResizeObserver(() => updateGenreOverflow(scroller));
+        observer.observe(scroller);
+        observer.observe(row);
+        return () => observer.disconnect();
+    }, [genreKeys]);
 
     function handlePlayPauseClick() {
         if (previewUrl) void toggle(previewUrl, post.id).catch(console.error);
@@ -192,18 +216,28 @@ export default function Post({ inViewer = false, artworkPriority, ...post }: Pos
                     </div>
                     <div className={styles.userPostArea} data-glass-layout>
                         <div className={styles.userInfoMetadata}>
-                                <div className={styles.postGenreBadges}>
-                                    {post.track.genres.map((genre) => (
-                                        <div
-                                            key={genre.name}
-                                            className={`${styles.indvBadge} ${glassClass}`}
-                                            style={{ '--badgeColor': genre.badgeColor } as React.CSSProperties}
-                                        >
-                                            <span className={styles.badgeColorDot}>⬤ </span>
-                                            <span>{genre.name}</span>
-                                        </div>
-                                    ))}
+                            {post.track.genres.length > 0 && (
+                                <div
+                                    className={`${styles.genreScroller} hide-scrollbar`}
+                                    ref={genreScrollerRef}
+                                    role="region"
+                                    aria-label="Genres"
+                                    onScroll={event => updateGenreOverflow(event.currentTarget)}
+                                >
+                                    <div className={styles.postGenreBadges} ref={genreRowRef}>
+                                        {post.track.genres.map((genre) => (
+                                            <div
+                                                key={genre.name}
+                                                className={`${styles.indvBadge} ${glassClass}`}
+                                                style={{ '--badgeColor': genre.badgeColor } as React.CSSProperties}
+                                            >
+                                                <span className={styles.badgeColorDot}>⬤ </span>
+                                                <span>{genre.name}</span>
+                                            </div>
+                                        ))}
+                                    </div>
                                 </div>
+                            )}
                         </div>
                         <div className={`${styles.userTextPost} ${glassClass}`}>
                             <img
