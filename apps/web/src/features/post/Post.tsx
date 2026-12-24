@@ -11,6 +11,7 @@ import {
     Play, 
     Pause, 
     Share,
+    ArrowUpRight,
 } from 'lucide-react'
 import { useAudioPlayer } from '@/context/useAudioPlayer'
 import appleMusicLockup from '../../assets/apple-music-lockup-white.svg'
@@ -160,11 +161,11 @@ export default function Post({ inViewer = false, artworkPriority, ...post }: Pos
                                     </div>
                                     <button type="button" disabled={!post.track.appleMusicUrl && !post.track.spotifyUrl} onClick={() => setListenOpen(true)}>
                                         <div className={styles.listenButtonIcon}>
-                                            <Share size={30} color={post.track.appleTextColor2} />
+                                            <ArrowUpRight size={30} color={post.track.appleTextColor1} />
 
                                         </div>
                                         <div className={styles.listenButtonText}>
-                                            <span>listen</span>
+                                            <span>open</span>
                                         </div>
                                     </button>
                                 </div>
@@ -186,7 +187,7 @@ export default function Post({ inViewer = false, artworkPriority, ...post }: Pos
                                     <div className={styles.socialControls}>
                                         <div className={styles.socialControlIndv}>
                                             <button type="button" className={styles.iconButton} aria-label="Open comments" onClick={() => setCommentsOpen(true)}>
-                                                <MessageCircleMore size={30} color={post.track.appleTextColor2} />
+                                                <MessageCircleMore size={30} />
                                             </button>
                                             <span>{post.commentCount}</span>
                                         </div>
@@ -201,8 +202,7 @@ export default function Post({ inViewer = false, artworkPriority, ...post }: Pos
                                             >
                                                 <Heart 
                                                     size={30} 
-                                                    color={post.track.appleTextColor2} 
-                                                    fill={likedByMe ? post.track.appleTextColor2 : 'none'}
+                                                    fill={likedByMe ? 'currentColor' : 'none'}
                                                 />
                                             </button>
                                             <span>{likeCount}</span>
